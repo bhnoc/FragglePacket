@@ -129,14 +129,19 @@ pub fn compute_baseline_diff(
             let b_summaries = &baseline_by_cmd[&cmd];
             let c_summaries = &candidate_by_cmd[&cmd];
 
-            let b_first = b_summaries[0];
-            let c_first = c_summaries[0];
+            
+            let mut all_metrics = BTreeSet::new();
+            for s in b_summaries {
+                all_metrics.extend(s.metrics.keys().cloned());
+            }
+            for s in c_summaries {
+                all_metrics.extend(s.metrics.keys().cloned());
+            }
 
-            let all_metrics: BTreeSet<String> = b_first.metrics.keys().chain(c_first.metrics.keys()).cloned().collect();
 
             let mut diffs = Vec::new();
             for m in all_metrics {
-                let m_diff = compare_single_metric(&m, b_first, c_first, min_samples, confidence_level);
+                let m_diff = compare_single_metric(&m, b_summaries, c_summaries, min_samples, confidence_level);
                 if m_diff.status == DiffStatus::DifferenceDetected {
                     total_differences += 1;
                 } else if m_diff.status == DiffStatus::Withheld {
@@ -172,29 +177,31 @@ pub fn compute_baseline_diff(
     }
 }
 
+use crate::stats::bootstrap::{bootstrap_ci, BootstrapConfig, StatisticKind};
+
 fn compare_single_metric(
     metric: &str,
-    baseline: &ResultSummary,
-    candidate: &ResultSummary,
+    b_summaries: &[&ResultSummary],
+    c_summaries: &[&ResultSummary],
     min_samples: usize,
-    _confidence_level: f64,
+    confidence_level: f64,
 ) -> MetricDiff {
-    let val_b = baseline.metrics.get(metric).copied();
-    let val_c = candidate.metrics.get(metric).copied();
+    let b_raw: Vec<f64> = b_summaries.iter().filter_map(|s| s.metrics.get(metric).copied()).collect();
+    let c_raw: Vec<f64> = c_summaries.iter().filter_map(|s| s.metrics.get(metric).copied()).collect();
 
-    let n_b = find_sample_count(metric, baseline);
-    let n_c = find_sample_count(metric, candidate);
+    let n_b = b_raw.len();
+    let n_c = c_raw.len();
 
-    if val_b.is_none() || val_c.is_none() {
-        let reason = if val_b.is_none() {
+    if n_b == 0 || n_c == 0 {
+        let reason = if n_b == 0 {
             "Metric absent from baseline run".to_string()
         } else {
             "Metric absent from candidate run".to_string()
         };
         return MetricDiff {
             metric: metric.to_string(),
-            baseline_value: val_b,
-            candidate_value: val_c,
+            baseline_value: None,
+            candidate_value: None,
             baseline_samples: n_b,
             candidate_samples: n_c,
             baseline_interval: None,
@@ -206,8 +213,9 @@ fn compare_single_metric(
         };
     }
 
-    let vb = val_b.unwrap();
-    let vc = val_c.unwrap();
+    // Evaluate point estimate (mean) over the raw samples collected
+    let vb = b_raw.iter().sum::<f64>() / n_b as f64;
+    let vc = c_raw.iter().sum::<f64>() / n_c as f64;
 
     // Sample gate rule: must have enough samples on BOTH sides
     if n_b < min_samples || n_c < min_samples {
@@ -230,9 +238,36 @@ fn compare_single_metric(
         };
     }
 
-    // Determine interval for baseline and candidate
-    let int_b = derive_interval(metric, vb, n_b, baseline);
-    let int_c = derive_interval(metric, vc, n_c, candidate);
+    let config = BootstrapConfig {
+        b_samples: 2000,
+        confidence_level,
+        seed: Some(42),
+    };
+
+    let ci_b = bootstrap_ci(&b_raw, StatisticKind::Mean, &config);
+    let ci_c = bootstrap_ci(&c_raw, StatisticKind::Mean, &config);
+
+    if ci_b.is_none() || ci_c.is_none() {
+        return MetricDiff {
+            metric: metric.to_string(),
+            baseline_value: Some(vb),
+            candidate_value: Some(vc),
+            baseline_samples: n_b,
+            candidate_samples: n_c,
+            baseline_interval: None,
+            candidate_interval: None,
+            delta: None,
+            pct_change: None,
+            status: DiffStatus::Withheld,
+            reason: "Bootstrap CI computation failed or insufficient data variance".to_string(),
+        };
+    }
+
+    let ci_b = ci_b.unwrap();
+    let ci_c = ci_c.unwrap();
+
+    let int_b = (ci_b.ci_lower, ci_b.ci_upper);
+    let int_c = (ci_c.ci_lower, ci_c.ci_upper);
 
     let (b_low, b_high) = int_b;
     let (c_low, c_high) = int_c;
@@ -282,48 +317,6 @@ fn compare_single_metric(
             ),
         }
     }
-}
-
-fn find_sample_count(metric: &str, summary: &ResultSummary) -> usize {
-    if let Some(&cnt) = summary.sample_counts.get(metric) {
-        return cnt;
-    }
-    // Try matching prefix before last dot
-    if let Some(pos) = metric.rfind('.') {
-        let prefix = &metric[..pos];
-        if let Some(&cnt) = summary.sample_counts.get(prefix) {
-            return cnt;
-        }
-    }
-    // Generic sample_count fallback
-    if let Some(&cnt) = summary.sample_counts.get("sample_count") {
-        return cnt;
-    }
-    if let Some(&cnt) = summary.sample_counts.get("samples") {
-        return cnt;
-    }
-    if let Some(&cnt) = summary.sample_counts.get("measured") {
-        return cnt;
-    }
-    1 // Default single sample
-}
-
-fn derive_interval(metric: &str, val: f64, n: usize, summary: &ResultSummary) -> (f64, f64) {
-    // Check if an explicit uncertainty metric exists (e.g. "offset.uncertainty_ms" for "offset.offset_ms")
-    let unc_key = if metric.ends_with("_ms") {
-        let base = metric.trim_end_matches("_ms");
-        format!("{}.uncertainty_ms", base)
-    } else {
-        format!("{}_uncertainty", metric)
-    };
-
-    if let Some(&u) = summary.metrics.get(&unc_key) {
-        return (val - u, val + u);
-    }
-
-    // Default standard error margin based on sample count
-    let margin = (val.abs() * 0.05).max(0.05) * (1.96 / (n as f64).sqrt());
-    (val - margin, val + margin)
 }
 
 /// Helper to escape XML/HTML content.
@@ -564,8 +557,20 @@ mod tests {
 
     #[test]
     fn test_diff_detected_when_intervals_do_not_overlap() {
-        let base = vec![make_summary("latency-test", "rtt_ms", 10.0, 20)];
-        let cand = vec![make_summary("latency-test", "rtt_ms", 50.0, 20)];
+        let base = vec![
+            make_summary("latency-test", "rtt_ms", 10.0, 1),
+            make_summary("latency-test", "rtt_ms", 10.1, 1),
+            make_summary("latency-test", "rtt_ms", 9.9, 1),
+            make_summary("latency-test", "rtt_ms", 10.2, 1),
+            make_summary("latency-test", "rtt_ms", 9.8, 1),
+        ];
+        let cand = vec![
+            make_summary("latency-test", "rtt_ms", 50.0, 1),
+            make_summary("latency-test", "rtt_ms", 51.0, 1),
+            make_summary("latency-test", "rtt_ms", 49.0, 1),
+            make_summary("latency-test", "rtt_ms", 50.5, 1),
+            make_summary("latency-test", "rtt_ms", 49.5, 1),
+        ];
 
         let report = compute_baseline_diff(&base, &cand, 5, 0.95);
         assert_eq!(report.total_differences_detected, 1);
@@ -574,12 +579,28 @@ mod tests {
         let m_diff = &report.compared_commands[0].metric_diffs[0];
         assert_eq!(m_diff.status, DiffStatus::DifferenceDetected);
         assert!(m_diff.delta.unwrap() > 30.0);
+        
+        let report99 = compute_baseline_diff(&base, &cand, 5, 0.999);
+        let m_diff99 = &report99.compared_commands[0].metric_diffs[0];
+        assert!(m_diff.baseline_interval != m_diff99.baseline_interval, "Interval should change with confidence level");
     }
 
     #[test]
     fn test_diff_no_difference_when_intervals_overlap() {
-        let base = vec![make_summary("latency-test", "rtt_ms", 10.0, 20)];
-        let cand = vec![make_summary("latency-test", "rtt_ms", 10.05, 20)];
+        let base = vec![
+            make_summary("latency-test", "rtt_ms", 10.0, 1),
+            make_summary("latency-test", "rtt_ms", 12.0, 1),
+            make_summary("latency-test", "rtt_ms", 8.0, 1),
+            make_summary("latency-test", "rtt_ms", 10.5, 1),
+            make_summary("latency-test", "rtt_ms", 9.5, 1),
+        ];
+        let cand = vec![
+            make_summary("latency-test", "rtt_ms", 10.1, 1),
+            make_summary("latency-test", "rtt_ms", 12.1, 1),
+            make_summary("latency-test", "rtt_ms", 8.1, 1),
+            make_summary("latency-test", "rtt_ms", 10.6, 1),
+            make_summary("latency-test", "rtt_ms", 9.6, 1),
+        ];
 
         let report = compute_baseline_diff(&base, &cand, 5, 0.95);
         assert_eq!(report.total_differences_detected, 0);

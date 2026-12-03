@@ -210,37 +210,57 @@ fn verify_external_signature(
     minisig_file: &Path,
     sig_file: &Path,
 ) -> Result<bool, String> {
-    if minisig_file.exists() {
-        let res = Command::new("minisign")
-            .arg("-V")
-            .arg("-p")
-            .arg(pubkey_path)
-            .arg("-m")
-            .arg(manifest_path)
-            .output();
+    use std::time::{Duration, Instant};
 
-        if let Ok(out) = res {
-            return Ok(out.status.success());
+    fn run_with_timeout(mut child: std::process::Child, timeout_secs: u64) -> Result<bool, String> {
+        let start = Instant::now();
+        let timeout = Duration::from_secs(timeout_secs);
+        loop {
+            if let Ok(Some(status)) = child.try_wait() {
+                return Ok(status.success());
+            }
+            if start.elapsed() > timeout {
+                let _ = child.kill();
+                return Err("Timeout elapsed".into());
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    if minisig_file.exists() {
+        let child = Command::new("minisign")
+            .arg("-V")
+            .arg("-p").arg(pubkey_path)
+            .arg("-m").arg(manifest_path)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+
+        if let Ok(c) = child {
+            if let Ok(success) = run_with_timeout(c, 5) {
+                if success { return Ok(true); }
+            }
         }
     }
 
     if sig_file.exists() {
-        let res = Command::new("ssh-keygen")
-            .arg("-Y")
-            .arg("verify")
-            .arg("-f")
-            .arg(pubkey_path)
-            .arg("-I")
-            .arg("operator")
-            .arg("-n")
-            .arg("fraggle-packet")
-            .arg("-s")
-            .arg(sig_file)
+        let child = Command::new("ssh-keygen")
+            .arg("-Y").arg("verify")
+            .arg("-f").arg(pubkey_path)
+            .arg("-I").arg("operator")
+            .arg("-n").arg("fraggle-packet")
+            .arg("-s").arg(sig_file)
             .arg(manifest_path)
-            .output();
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
 
-        if let Ok(out) = res {
-            return Ok(out.status.success());
+        if let Ok(c) = child {
+            if let Ok(success) = run_with_timeout(c, 5) {
+                if success { return Ok(true); }
+            }
         }
     }
 
