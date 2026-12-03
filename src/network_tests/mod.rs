@@ -83,4 +83,10 @@ pub use dns_secure::DnsSecureCompareTest;
 pub mod counter_linux;
 pub mod telemetry_ingest;
 pub mod telemetry_drift;
+pub mod l2_frames;
+pub mod arp_watch;
+pub mod l2_listener;
+pub mod ipv6_fhs;
+pub mod dhcp_sanity;
+pub mod igmp_health;
 

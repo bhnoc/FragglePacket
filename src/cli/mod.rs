@@ -206,6 +206,16 @@ pub enum Commands {
     Ingest(commands::ingest::IngestArgs),
     /// Reconcile intended-state configuration with observed switch telemetry to detect configuration drift
     Drift(commands::drift::DriftArgs),
+    /// Passive ARP watcher: detect duplicate IP/MAC conflicts and Proxy-ARP masking
+    ArpWatch(commands::arp_watch::ArpWatchArgs),
+    /// Passive L2 listener: decode LLDP/CDP and audit STP BPDU and TCN rates
+    L2Listener(commands::l2_listener::L2ListenerArgs),
+    /// Passive IPv6 First-Hop Security: audit Router Advertisements and RDNSS DNS
+    Ipv6Fhs(commands::ipv6_fhs::Ipv6FhsArgs),
+    /// Passive DHCPv4 sanity checker: audit DHCP offers, Option 121 routes, and rogue servers
+    DhcpSanity(commands::dhcp_sanity::DhcpSanityArgs),
+    /// Passive IGMP health auditor: verify IGMP querier presence and query intervals
+    IgmpHealth(commands::igmp_health::IgmpHealthArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -302,6 +312,11 @@ pub fn dispatch(args: Args) {
         Some(Commands::CounterLinux(a)) => commands::counter_linux::run(&a),
         Some(Commands::Ingest(a)) => commands::ingest::run(&a),
         Some(Commands::Drift(a)) => commands::drift::run(&a),
+        Some(Commands::ArpWatch(a)) => commands::arp_watch::run(&a),
+        Some(Commands::L2Listener(a)) => commands::l2_listener::run(&a),
+        Some(Commands::Ipv6Fhs(a)) => commands::ipv6_fhs::run(&a),
+        Some(Commands::DhcpSanity(a)) => commands::dhcp_sanity::run(&a),
+        Some(Commands::IgmpHealth(a)) => commands::igmp_health::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }
