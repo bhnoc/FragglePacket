@@ -34,6 +34,8 @@ pub struct Rfc6349Config {
     pub mss_bytes: Option<u32>,
     #[serde(default)]
     pub simulate_zero_loaded_samples: bool,
+    #[serde(default)]
+    pub simulate_negative_buffer_delay: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -358,6 +360,10 @@ pub fn run_rfc6349_suite(config: &Rfc6349Config) -> Rfc6349Report {
     if config.simulate_zero_loaded_samples {
         loaded_rtts.clear();
     }
+    if config.simulate_negative_buffer_delay {
+        let base_rtt = baseline_rtt_metric.value.unwrap_or(10.0);
+        loaded_rtts = loaded_rtts.into_iter().map(|_| base_rtt * 0.5).collect();
+    }
 
     let (loaded_rtt_metric, loaded_count, loaded_ci) = if !loaded_rtts.is_empty() {
         let mean = loaded_rtts.iter().sum::<f64>() / loaded_rtts.len() as f64;
@@ -586,7 +592,7 @@ mod tests {
             max_bytes: Some(1024 * 1024),
             bottleneck_mbps: None, // unmeasured bottleneck
             mss_bytes: Some(1460),
-            simulate_zero_loaded_samples: false,
+            simulate_zero_loaded_samples: false, simulate_negative_buffer_delay: false,
         };
         let report = run_rfc6349_suite(&config);
         assert_eq!(report.status, "ok");
@@ -605,7 +611,7 @@ mod tests {
             max_bytes: Some(1024 * 1024),
             bottleneck_mbps: Some(100.0), // declared bottleneck
             mss_bytes: Some(1460),
-            simulate_zero_loaded_samples: false,
+            simulate_zero_loaded_samples: false, simulate_negative_buffer_delay: false,
         };
         let report = run_rfc6349_suite(&config);
         assert_eq!(report.status, "ok");
@@ -626,7 +632,7 @@ mod tests {
             max_bytes: None,
             bottleneck_mbps: None,
             mss_bytes: None,
-            simulate_zero_loaded_samples: false,
+            simulate_zero_loaded_samples: false, simulate_negative_buffer_delay: false,
         };
         let report = run_rfc6349_suite(&config);
         assert_eq!(report.status, "refused");
@@ -641,7 +647,7 @@ mod tests {
             max_bytes: Some(1024 * 1024),
             bottleneck_mbps: Some(100.0),
             mss_bytes: Some(1460),
-            simulate_zero_loaded_samples: true,
+            simulate_zero_loaded_samples: true, simulate_negative_buffer_delay: false,
         };
         let report = run_rfc6349_suite(&config);
         assert_eq!(report.status, "ok");
@@ -664,28 +670,17 @@ mod tests {
             bottleneck_mbps: Some(100.0),
             mss_bytes: Some(1460),
             simulate_zero_loaded_samples: false,
+            simulate_negative_buffer_delay: true,
         };
         let report = run_rfc6349_suite(&config);
         assert_eq!(report.status, "ok");
         if report.buffer_delay_pct.is_available() {
             let val = report.buffer_delay_pct.value.unwrap();
             let ci = report.buffer_delay_ci.expect("CI must be present when available");
+            assert!(val < 0.0, "buffer delay value must be negative without .max(0.0) clamp");
             assert!((val - ci.point_estimate).abs() < 1e-9, "buffer delay value must equal CI point estimate");
             assert!(val >= ci.ci_lower && val <= ci.ci_upper, "buffer delay value must lie within CI bounds [{}, {}], got {}", ci.ci_lower, ci.ci_upper, val);
         }
-
-        // Test with synthetic samples including negative buffer delay (no clamp)
-        let base_rtt = 10.0;
-        let loaded_samples = vec![8.0, 9.0, 7.5, 8.5]; // Faster than baseline -> negative buffer delay
-        let delay_samples: Vec<f64> = loaded_samples
-            .iter()
-            .map(|&l| ((l - base_rtt) / base_rtt) * 100.0)
-            .collect();
-        let delay_mean = delay_samples.iter().sum::<f64>() / delay_samples.len() as f64;
-        assert!(delay_mean < 0.0, "mean is negative without .max(0.0) clamp");
-        let ci = bootstrap_ci(&delay_samples, StatisticKind::Mean, &BootstrapConfig::default()).unwrap();
-        assert!((delay_mean - ci.point_estimate).abs() < 1e-9);
-        assert!(delay_mean >= ci.ci_lower && delay_mean <= ci.ci_upper);
     }
 
     #[test]
@@ -696,7 +691,7 @@ mod tests {
             max_bytes: Some(1024 * 1024),
             bottleneck_mbps: Some(100.0),
             mss_bytes: None,
-            simulate_zero_loaded_samples: false,
+            simulate_zero_loaded_samples: false, simulate_negative_buffer_delay: false,
         };
         let report = run_rfc6349_suite(&config);
         assert_eq!(report.status, "ok");
