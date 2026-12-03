@@ -115,6 +115,14 @@ evidence cannot support, rather than printing a plausible number.
 | Track 2 | `wifi-nl80211` | Linux nl80211 station, survey, and scan telemetry inspection |
 | Track 2 | `wifi-airtime` | Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR |
 | Track 2 | `wifi-passive` | Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS |
+| Track 1 | `perf-responder` | Embedded performance responder for active test suites |
+| Track 1 | `rfc2544` | RFC 2544 throughput, latency, loss, and back-to-back benchmark |
+| Track 1 | `rfc6349` | RFC 6349 TCP throughput, BDP, efficiency, and buffer delay benchmark |
+| Track 1 | `responsiveness` | Working-latency and Roundtrips Per Minute (RPM) benchmark |
+| Track 1 | `ndt7` | M-Lab ndt7 WebSocket-based active WAN speed test client |
+| Track 1 | `rr` | Request/Response (RR) transactional latency benchmark |
+| Track 1 | `dscp-sweep` | DiffServ DSCP priority degradation and marking survival sweep |
+| Track 1 | `microburst` | Microburst queue overflow and tail-drop threshold analysis |
 
 ## Legacy and utility subcommands
 

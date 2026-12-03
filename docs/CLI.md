@@ -136,6 +136,14 @@ fraggle-packet <cmd> --help
 | `wifi-nl80211` | `wifi-nl80211 [OPTIONS]` | Linux nl80211 station, survey, and scan telemetry inspection |
 | `wifi-airtime` | `wifi-airtime [OPTIONS]` | Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR |
 | `wifi-passive` | `wifi-passive [OPTIONS]` | Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS |
+| `perf-responder` | `perf-responder [OPTIONS]` | Embedded performance responder for active test suites |
+| `rfc2544` | `rfc2544 [OPTIONS]` | RFC 2544 throughput, latency, loss, and back-to-back benchmark |
+| `rfc6349` | `rfc6349 [OPTIONS]` | RFC 6349 TCP throughput, BDP, efficiency, and buffer delay benchmark |
+| `responsiveness` | `responsiveness [OPTIONS]` | Working-latency and Roundtrips Per Minute (RPM) benchmark |
+| `ndt7` | `ndt7 [OPTIONS]` | M-Lab ndt7 WebSocket-based active WAN speed test client |
+| `rr` | `rr [OPTIONS]` | Request/Response (RR) transactional latency benchmark |
+| `dscp-sweep` | `dscp-sweep [OPTIONS]` | DiffServ DSCP priority degradation and marking survival sweep |
+| `microburst` | `microburst [OPTIONS]` | Microburst queue overflow and tail-drop threshold analysis |
 
 ## Detailed reference: legacy MTU commands
 

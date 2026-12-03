@@ -379,6 +379,14 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "wifi-nl80211", bucket: Bucket::WifiRf, required_inputs: &[], emits_json: true, platform: Platform::LinuxForLiveSampling, needs_privilege: false, gaps: Some("GAP-011"), summary: "Linux nl80211 station, survey, and scan telemetry inspection" },
     Cmd { name: "wifi-airtime", bucket: Bucket::WifiRf, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR" },
     Cmd { name: "wifi-passive", bucket: Bucket::WifiRf, required_inputs: &[], emits_json: true, platform: Platform::LinuxForLiveSampling, needs_privilege: false, gaps: None, summary: "Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS" },
+    Cmd { name: "perf-responder", bucket: Bucket::Throughput, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Embedded performance responder for active test suites" },
+    Cmd { name: "rfc2544", bucket: Bucket::Throughput, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "RFC 2544 throughput, latency, loss, and back-to-back benchmark" },
+    Cmd { name: "rfc6349", bucket: Bucket::Throughput, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "RFC 6349 TCP throughput, BDP, efficiency, and buffer delay benchmark" },
+    Cmd { name: "responsiveness", bucket: Bucket::Throughput, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Working-latency and Roundtrips Per Minute (RPM) benchmark" },
+    Cmd { name: "ndt7", bucket: Bucket::Throughput, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "M-Lab ndt7 WebSocket-based active WAN speed test client" },
+    Cmd { name: "rr", bucket: Bucket::Throughput, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Request/Response (RR) transactional latency benchmark" },
+    Cmd { name: "dscp-sweep", bucket: Bucket::Throughput, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "DiffServ DSCP priority degradation and marking survival sweep" },
+    Cmd { name: "microburst", bucket: Bucket::Throughput, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Microburst queue overflow and tail-drop threshold analysis" },
 ];
 
 /// Commands in one bucket, in declaration order.

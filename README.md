@@ -255,6 +255,14 @@ description is the authoritative reference.
 | `wifi-nl80211` | Linux nl80211 station, survey, and scan telemetry inspection |
 | `wifi-airtime` | Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR |
 | `wifi-passive` | Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS |
+| `perf-responder` | Embedded performance responder for active test suites |
+| `rfc2544` | RFC 2544 throughput, latency, loss, and back-to-back benchmark |
+| `rfc6349` | RFC 6349 TCP throughput, BDP, efficiency, and buffer delay benchmark |
+| `responsiveness` | Working-latency and Roundtrips Per Minute (RPM) benchmark |
+| `ndt7` | M-Lab ndt7 WebSocket-based active WAN speed test client |
+| `rr` | Request/Response (RR) transactional latency benchmark |
+| `dscp-sweep` | DiffServ DSCP priority degradation and marking survival sweep |
+| `microburst` | Microburst queue overflow and tail-drop threshold analysis |
 
 Shared top-level flags apply to the legacy MTU commands: `--target`, `--min`, `--max`, `--timeout-ms`, `--retries`. Full flag table in [docs/CLI.md](docs/CLI.md).
 
