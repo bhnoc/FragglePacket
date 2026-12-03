@@ -242,6 +242,9 @@ description is the authoritative reference.
 | `ecmp-trace` | ECMP flow-hash path traceroute across source ports with divergence and loss detection |
 | `stamp` | RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay |
 | `soak` | Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker |
+| `wifi-nl80211` | Linux nl80211 station, survey, and scan telemetry inspection |
+| `wifi-airtime` | Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR |
+| `wifi-passive` | Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS |
 
 Shared top-level flags apply to the legacy MTU commands: `--target`, `--min`, `--max`, `--timeout-ms`, `--retries`. Full flag table in [docs/CLI.md](docs/CLI.md).
 

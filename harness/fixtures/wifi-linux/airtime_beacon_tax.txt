@@ -1,0 +1,43 @@
+BSS 02:00:00:00:01:10(on wlan0)
+	freq: 2412
+	beacon interval: 100 TUs
+	SSID: VenuePublic1
+	Supported rates: 1.0* 2.0* 5.5* 11.0*
+	BSS Load:
+		 * station count: 12
+		 * channel utilisation: 100/255
+BSS 02:00:00:00:01:11(on wlan0)
+	freq: 2412
+	beacon interval: 100 TUs
+	SSID: VenueStaff2
+	Supported rates: 1.0* 2.0*
+BSS 02:00:00:00:01:12(on wlan0)
+	freq: 2412
+	beacon interval: 100 TUs
+	SSID: VenueMedia3
+	Supported rates: 1.0* 2.0*
+BSS 02:00:00:00:01:13(on wlan0)
+	freq: 2412
+	beacon interval: 100 TUs
+	SSID: VenueIoT4
+	Supported rates: 1.0* 2.0*
+BSS 02:00:00:00:01:14(on wlan0)
+	freq: 2412
+	beacon interval: 100 TUs
+	SSID: VenueVip5
+	Supported rates: 1.0* 2.0*
+BSS 02:00:00:00:01:15(on wlan0)
+	freq: 2412
+	beacon interval: 100 TUs
+	SSID: VenueOps6
+	Supported rates: 1.0* 2.0*
+BSS 02:00:00:00:01:16(on wlan0)
+	freq: 2412
+	beacon interval: 100 TUs
+	SSID: VenueEmergency7
+	Supported rates: 1.0* 2.0*
+BSS 02:00:00:00:01:17(on wlan0)
+	freq: 2412
+	beacon interval: 100 TUs
+	SSID: VenueVendor8
+	Supported rates: 1.0* 2.0*

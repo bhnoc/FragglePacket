@@ -102,6 +102,9 @@ evidence cannot support, rather than printing a plausible number.
 | Track 1/4 | `ecmp-trace` | ECMP flow-hash path traceroute across source ports with divergence and loss detection |
 | Track 1 | `stamp` | RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay |
 | Track 7 | `soak` | Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker |
+| Track 2 | `wifi-nl80211` | Linux nl80211 station, survey, and scan telemetry inspection |
+| Track 2 | `wifi-airtime` | Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR |
+| Track 2 | `wifi-passive` | Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS |
 
 ## Legacy and utility subcommands
 

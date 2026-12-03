@@ -228,6 +228,12 @@ pub enum Commands {
     Stamp(commands::stamp::StampArgs),
     /// Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker
     Soak(commands::soak::SoakArgs),
+    /// Linux nl80211 station, survey, and scan telemetry inspection
+    WifiNl80211(commands::wifi_nl80211::WifiNl80211Args),
+    /// Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR
+    WifiAirtime(commands::wifi_airtime::WifiAirtimeArgs),
+    /// Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS
+    WifiPassive(commands::wifi_passive::WifiPassiveArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -335,6 +341,9 @@ pub fn dispatch(args: Args) {
         Some(Commands::EcmpTrace(a)) => commands::ecmp_trace::run(&a),
         Some(Commands::Stamp(a)) => commands::stamp::run(&a),
         Some(Commands::Soak(a)) => commands::soak::run(&a),
+        Some(Commands::WifiNl80211(a)) => commands::wifi_nl80211::run(&a),
+        Some(Commands::WifiAirtime(a)) => commands::wifi_airtime::run(&a),
+        Some(Commands::WifiPassive(a)) => commands::wifi_passive::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

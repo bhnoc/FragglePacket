@@ -95,4 +95,7 @@ pub mod av_stream;
 pub mod ecmp_trace;
 pub mod stamp;
 pub mod soak;
+pub mod wifi_nl80211;
+pub mod wifi_airtime;
+pub mod wifi_passive;
 

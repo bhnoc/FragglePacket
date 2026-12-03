@@ -366,6 +366,9 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "ecmp-trace", bucket: Bucket::PathMtu, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "ECMP flow-hash path traceroute across source ports with divergence and loss detection" },
     Cmd { name: "stamp", bucket: Bucket::PathMtu, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay" },
     Cmd { name: "soak", bucket: Bucket::Throughput, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker" },
+    Cmd { name: "wifi-nl80211", bucket: Bucket::WifiRf, required_inputs: &[], emits_json: true, platform: Platform::LinuxForLiveSampling, needs_privilege: false, gaps: Some("GAP-011"), summary: "Linux nl80211 station, survey, and scan telemetry inspection" },
+    Cmd { name: "wifi-airtime", bucket: Bucket::WifiRf, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR" },
+    Cmd { name: "wifi-passive", bucket: Bucket::WifiRf, required_inputs: &[], emits_json: true, platform: Platform::LinuxForLiveSampling, needs_privilege: false, gaps: None, summary: "Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS" },
 ];
 
 /// Commands in one bucket, in declaration order.

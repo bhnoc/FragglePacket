@@ -1,0 +1,11 @@
+BSS 02:00:00:00:01:20(on wlan0)
+	freq: 5260
+	beacon interval: 100 TUs
+	signal: -65.00 dBm
+	SSID: VenueDfsAP
+	Supported rates: 6.0* 12.0* 24.0*
+	DS Parameter set: channel 52
+	Channel Switch Announcement:
+		 * mode: 1
+		 * new channel: 36
+		 * count: 3

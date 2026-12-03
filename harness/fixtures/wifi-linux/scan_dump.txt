@@ -1,0 +1,40 @@
+BSS 02:00:00:00:01:02(on wlan0)
+	TSF: 1234567890 usec (014d, 06:12:34)
+	freq: 5180
+	beacon interval: 100 TUs
+	capability: ESS Privacy ShortSlotTime (0x0411)
+	signal: -62.00 dBm
+	last seen: 40 ms ago
+	SSID: TestVenueWifi
+	Supported rates: 6.0* 9.0 12.0* 18.0 24.0* 36.0 48.0 54.0 
+	Extended supported rates: 48.0 54.0
+	DS Parameter set: channel 36
+	BSS Load:
+		 * station count: 42
+		 * channel utilisation: 180/255
+		 * available admission capacity: 23437 (*32us)
+	HT operation:
+		 * primary channel: 36
+		 * secondary channel offset: no secondary
+		 * STA channel width: 20 MHz
+	VHT operation:
+		 * channel width: 1 (80 MHz)
+		 * center freq 1: 42
+	Reduced neighbor report:
+		 * Target Beacon Transmission Time (TBTT) Information Header
+		 * Operating Class: 131, Channel: 37, BSSID: 02:00:00:00:01:03
+	Channel Switch Announcement:
+		 * mode: 1
+		 * new channel: 40
+		 * count: 3
+BSS 02:00:00:00:01:04(on wlan0)
+	TSF: 1234567899 usec
+	freq: 5200
+	beacon interval: 100 TUs
+	signal: -75.00 dBm
+	SSID: TestVenueGuest
+	Supported rates: 6.0* 12.0* 24.0*
+	DS Parameter set: channel 40
+	HT operation:
+		 * primary channel: 40
+		 * STA channel width: 20 MHz

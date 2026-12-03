@@ -1,0 +1,13 @@
+Survey data from wlan0
+	frequency:			5180 MHz [in use]
+	noise:				-95 dBm
+	channel active time:		1000 ms
+	channel busy time:		250 ms
+	channel receive time:		180 ms
+	channel transmit time:		40 ms
+Survey data from wlan0
+	frequency:			5200 MHz
+	channel active time:		1000 ms
+	channel busy time:		50 ms
+	channel receive time:		30 ms
+	channel transmit time:		10 ms
