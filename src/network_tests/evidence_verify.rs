@@ -141,7 +141,18 @@ pub fn verify_evidence_bundle(
 
         let sig_valid = verify_external_signature(&manifest_path, pk_path, &minisig_file, &sig_file);
         match sig_valid {
-            Ok(true) => "valid".to_string(),
+            Ok(true) => {
+                if manifest.signature_status == "unsigned" {
+                    issues.push(TamperIssue {
+                        file: "manifest.json".to_string(),
+                        kind: "signature".to_string(),
+                        details: "Cryptographic signature verified, but manifest.signature_status is 'unsigned'".to_string(),
+                    });
+                    "invalid".to_string()
+                } else {
+                    "valid".to_string()
+                }
+            }
             Ok(false) | Err(_) => {
                 issues.push(TamperIssue {
                     file: "manifest.json".to_string(),
@@ -152,7 +163,11 @@ pub fn verify_evidence_bundle(
             }
         }
     } else if minisig_file.exists() || sig_file.exists() {
-        "unverified (no --pubkey supplied)".to_string()
+        if manifest.signature_status == "unverified-signature" {
+            "unverified-signature".to_string()
+        } else {
+            "unverified (no --pubkey supplied)".to_string()
+        }
     } else {
         "unsigned".to_string()
     };
@@ -204,34 +219,35 @@ pub fn verify_evidence_bundle(
     })
 }
 
-fn verify_external_signature(
+pub fn run_with_timeout(mut child: std::process::Child, timeout_secs: u64) -> Result<bool, String> {
+    use std::time::{Duration, Instant};
+    let start = Instant::now();
+    let timeout = Duration::from_secs(timeout_secs);
+    loop {
+        if let Ok(Some(status)) = child.try_wait() {
+            return Ok(status.success());
+        }
+        if start.elapsed() > timeout {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("Timeout elapsed".into());
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+pub fn verify_external_signature(
     manifest_path: &Path,
     pubkey_path: &Path,
     minisig_file: &Path,
     sig_file: &Path,
 ) -> Result<bool, String> {
-    use std::time::{Duration, Instant};
-
-    fn run_with_timeout(mut child: std::process::Child, timeout_secs: u64) -> Result<bool, String> {
-        let start = Instant::now();
-        let timeout = Duration::from_secs(timeout_secs);
-        loop {
-            if let Ok(Some(status)) = child.try_wait() {
-                return Ok(status.success());
-            }
-            if start.elapsed() > timeout {
-                let _ = child.kill();
-                return Err("Timeout elapsed".into());
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-    }
-
     if minisig_file.exists() {
         let child = Command::new("minisign")
             .arg("-V")
             .arg("-p").arg(pubkey_path)
             .arg("-m").arg(manifest_path)
+            .arg("-x").arg(minisig_file)
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
@@ -379,6 +395,31 @@ mod tests {
         assert_eq!(verify_report.verdict, "Finding");
         assert!(verify_report.tamper_detected);
         assert_eq!(verify_report.signature_status, "invalid");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_verify_signature_over_different_bytes_detects_tamper() {
+        let dir = get_test_dir("sig-mismatch");
+        let file1 = dir.join("res1.json");
+        fs::write(&file1, r#"{"command": "t1", "verdict": "Pass"}"#).unwrap();
+
+        let bundle_dir = dir.join("bundle");
+        create_evidence_bundle(&[file1], &bundle_dir, None, None).unwrap();
+
+        // Place a signature over different bytes
+        let sig_file = bundle_dir.join("manifest.json.sig");
+        fs::write(&sig_file, b"corrupted-or-different-signature-bytes").unwrap();
+
+        let pubkey_file = dir.join("operator.pub");
+        fs::write(&pubkey_file, b"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG... operator").unwrap();
+
+        let report = verify_evidence_bundle(&bundle_dir, Some(&pubkey_file)).unwrap();
+        assert_eq!(report.verdict, "Finding");
+        assert!(report.tamper_detected);
+        assert_eq!(report.signature_status, "invalid");
+        assert!(report.issues.iter().any(|i| i.kind == "signature"));
 
         let _ = fs::remove_dir_all(&dir);
     }

@@ -3,7 +3,7 @@
 use colored::*;
 use std::path::{Path, PathBuf};
 
-use fraggle_packet::network_tests::evidence_bundle::create_evidence_bundle;
+use fraggle_packet::network_tests::evidence_bundle::create_evidence_bundle_full;
 
 #[derive(clap::Args, Debug)]
 pub struct EvidenceBundleArgs {
@@ -26,6 +26,10 @@ pub struct EvidenceBundleArgs {
     /// Optional path to external detached signature file to include as manifest.json.sig
     #[arg(long = "detached-sig")]
     pub detached_sig: Option<String>,
+
+    /// Optional path to public key file to verify supplied detached signature
+    #[arg(long = "pubkey")]
+    pub pubkey: Option<String>,
 
     /// Emit result as JSON
     #[arg(long)]
@@ -55,8 +59,15 @@ pub fn run(args: &EvidenceBundleArgs) {
     let out_dir = Path::new(&args.out_dir);
     let key_path = args.key.as_deref().map(Path::new);
     let detached_sig_path = args.detached_sig.as_deref().map(Path::new);
+    let pubkey_path = args.pubkey.as_deref().map(Path::new);
 
-    match create_evidence_bundle(&file_paths, out_dir, key_path, detached_sig_path) {
+    match create_evidence_bundle_full(
+        &file_paths,
+        out_dir,
+        key_path,
+        detached_sig_path,
+        pubkey_path,
+    ) {
         Ok(report) => {
             if args.json {
                 println!("{}", serde_json::to_string_pretty(&report).unwrap());

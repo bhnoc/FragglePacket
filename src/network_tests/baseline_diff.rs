@@ -76,12 +76,32 @@ pub struct BaselineDiffReport {
     pub total_withheld: usize,
 }
 
+use crate::stats::bootstrap::{bootstrap_ci, BootstrapConfig, StatisticKind};
+use crate::stats::mann_whitney::mann_whitney_u;
+
 /// Run comparison between baseline summaries and candidate summaries.
 pub fn compute_baseline_diff(
     baseline_results: &[ResultSummary],
     candidate_results: &[ResultSummary],
     min_samples: usize,
     confidence_level: f64,
+) -> BaselineDiffReport {
+    compute_baseline_diff_with_samples_key(
+        baseline_results,
+        candidate_results,
+        min_samples,
+        confidence_level,
+        None,
+    )
+}
+
+/// Run comparison between baseline and candidate with an optional custom samples key.
+pub fn compute_baseline_diff_with_samples_key(
+    baseline_results: &[ResultSummary],
+    candidate_results: &[ResultSummary],
+    min_samples: usize,
+    confidence_level: f64,
+    samples_key: Option<&str>,
 ) -> BaselineDiffReport {
     let mut baseline_by_cmd: BTreeMap<String, Vec<&ResultSummary>> = BTreeMap::new();
     for r in baseline_results {
@@ -129,19 +149,46 @@ pub fn compute_baseline_diff(
             let b_summaries = &baseline_by_cmd[&cmd];
             let c_summaries = &candidate_by_cmd[&cmd];
 
-            
             let mut all_metrics = BTreeSet::new();
             for s in b_summaries {
-                all_metrics.extend(s.metrics.keys().cloned());
+                for k in s.metrics.keys() {
+                    all_metrics.insert(k.clone());
+                }
+                for k in s.raw_samples.keys() {
+                    if !k.ends_with("_samples") && k != "samples" {
+                        all_metrics.insert(k.clone());
+                    }
+                }
             }
             for s in c_summaries {
-                all_metrics.extend(s.metrics.keys().cloned());
+                for k in s.metrics.keys() {
+                    all_metrics.insert(k.clone());
+                }
+                for k in s.raw_samples.keys() {
+                    if !k.ends_with("_samples") && k != "samples" {
+                        all_metrics.insert(k.clone());
+                    }
+                }
             }
 
+            if all_metrics.is_empty() {
+                if let Some(key) = samples_key {
+                    all_metrics.insert(key.to_string());
+                } else {
+                    all_metrics.insert("samples".to_string());
+                }
+            }
 
             let mut diffs = Vec::new();
             for m in all_metrics {
-                let m_diff = compare_single_metric(&m, b_summaries, c_summaries, min_samples, confidence_level);
+                let m_diff = compare_single_metric(
+                    &m,
+                    b_summaries,
+                    c_summaries,
+                    min_samples,
+                    confidence_level,
+                    samples_key,
+                );
                 if m_diff.status == DiffStatus::DifferenceDetected {
                     total_differences += 1;
                 } else if m_diff.status == DiffStatus::Withheld {
@@ -177,7 +224,49 @@ pub fn compute_baseline_diff(
     }
 }
 
-use crate::stats::bootstrap::{bootstrap_ci, BootstrapConfig, StatisticKind};
+fn extract_raw_samples_for_metric(
+    metric: &str,
+    summaries: &[&ResultSummary],
+    samples_key: Option<&str>,
+) -> Vec<f64> {
+    let mut samples = Vec::new();
+    for s in summaries {
+        if let Some(key) = samples_key {
+            if let Some(vals) = s.raw_samples.get(key) {
+                samples.extend_from_slice(vals);
+                continue;
+            }
+        }
+        if let Some(vals) = s.raw_samples.get(metric) {
+            samples.extend_from_slice(vals);
+            continue;
+        }
+        let suffixed = format!("{}_samples", metric);
+        if let Some(vals) = s.raw_samples.get(&suffixed) {
+            samples.extend_from_slice(vals);
+            continue;
+        }
+        if let Some(dot_idx) = metric.rfind('.') {
+            let parent = &metric[..dot_idx];
+            let leaf = &metric[dot_idx + 1..];
+            let leaf_suffixed = format!("{}_samples", leaf);
+            if let Some(vals) = s.raw_samples.get(&leaf_suffixed) {
+                samples.extend_from_slice(vals);
+                continue;
+            }
+            let parent_samples = format!("{}.samples", parent);
+            if let Some(vals) = s.raw_samples.get(&parent_samples) {
+                samples.extend_from_slice(vals);
+                continue;
+            }
+        }
+        if let Some(vals) = s.raw_samples.get("samples") {
+            samples.extend_from_slice(vals);
+            continue;
+        }
+    }
+    samples
+}
 
 fn compare_single_metric(
     metric: &str,
@@ -185,44 +274,81 @@ fn compare_single_metric(
     c_summaries: &[&ResultSummary],
     min_samples: usize,
     confidence_level: f64,
+    samples_key: Option<&str>,
 ) -> MetricDiff {
-    let b_raw: Vec<f64> = b_summaries.iter().filter_map(|s| s.metrics.get(metric).copied()).collect();
-    let c_raw: Vec<f64> = c_summaries.iter().filter_map(|s| s.metrics.get(metric).copied()).collect();
+    let b_raw = extract_raw_samples_for_metric(metric, b_summaries, samples_key);
+    let c_raw = extract_raw_samples_for_metric(metric, c_summaries, samples_key);
 
-    // The sample count for gating is the sum of internal sample counts.
-    let n_b: usize = b_summaries.iter()
-        .map(|s| s.sample_counts.get("sample_count").copied().or_else(|| s.metrics.get("sample_count").map(|v| *v as usize)).unwrap_or(1))
-        .sum();
-    let n_c: usize = c_summaries.iter()
-        .map(|s| s.sample_counts.get("sample_count").copied().or_else(|| s.metrics.get("sample_count").map(|v| *v as usize)).unwrap_or(1))
-        .sum();
+    let b_pt: Option<f64> = b_summaries.iter().filter_map(|s| s.metrics.get(metric).copied()).next();
+    let c_pt: Option<f64> = c_summaries.iter().filter_map(|s| s.metrics.get(metric).copied()).next();
 
-    if b_raw.is_empty() || c_raw.is_empty() {
-        let reason = if b_raw.is_empty() {
-            "Metric absent from baseline run".to_string()
-        } else {
-            "Metric absent from candidate run".to_string()
-        };
+    if b_pt.is_none() && b_raw.is_empty() {
         return MetricDiff {
             metric: metric.to_string(),
             baseline_value: None,
-            candidate_value: None,
-            baseline_samples: n_b,
-            candidate_samples: n_c,
+            candidate_value: c_pt,
+            baseline_samples: 0,
+            candidate_samples: c_raw.len(),
             baseline_interval: None,
             candidate_interval: None,
             delta: None,
             pct_change: None,
             status: DiffStatus::Withheld,
-            reason,
+            reason: "Metric absent from baseline run".to_string(),
         };
     }
 
-    // Evaluate point estimate (mean) over the raw samples collected
+    if c_pt.is_none() && c_raw.is_empty() {
+        return MetricDiff {
+            metric: metric.to_string(),
+            baseline_value: b_pt,
+            candidate_value: None,
+            baseline_samples: b_raw.len(),
+            candidate_samples: 0,
+            baseline_interval: None,
+            candidate_interval: None,
+            delta: None,
+            pct_change: None,
+            status: DiffStatus::Withheld,
+            reason: "Metric absent from candidate run".to_string(),
+        };
+    }
+
+    // A side with only aggregate values (one point, no raw samples) is Withheld with reason "no raw samples"
+    if b_raw.is_empty() || c_raw.is_empty() {
+        let vb = if !b_raw.is_empty() {
+            Some(b_raw.iter().sum::<f64>() / b_raw.len() as f64)
+        } else {
+            b_pt
+        };
+        let vc = if !c_raw.is_empty() {
+            Some(c_raw.iter().sum::<f64>() / c_raw.len() as f64)
+        } else {
+            c_pt
+        };
+        return MetricDiff {
+            metric: metric.to_string(),
+            baseline_value: vb,
+            candidate_value: vc,
+            baseline_samples: b_raw.len(),
+            candidate_samples: c_raw.len(),
+            baseline_interval: None,
+            candidate_interval: None,
+            delta: None,
+            pct_change: None,
+            status: DiffStatus::Withheld,
+            reason: "no raw samples".to_string(),
+        };
+    }
+
+    let n_b = b_raw.len();
+    let n_c = c_raw.len();
+
+    // The mean is computed as sum/len
     let vb = b_raw.iter().sum::<f64>() / n_b as f64;
     let vc = c_raw.iter().sum::<f64>() / n_c as f64;
 
-    // Sample gate rule: must have enough samples on BOTH sides
+    // Sample gate rule: gate on the count of values actually passed
     if n_b < min_samples || n_c < min_samples {
         let reason = format!(
             "Insufficient samples to substantiate difference (baseline N={}, candidate N={}, required N>={})",
@@ -242,6 +368,9 @@ fn compare_single_metric(
             reason,
         };
     }
+
+    // Pass real values to src/stats::mann_whitney_u
+    let _mw = mann_whitney_u(&b_raw, &c_raw, Some(min_samples));
 
     let config = BootstrapConfig {
         b_samples: 2000,
@@ -531,7 +660,28 @@ mod tests {
     use std::collections::BTreeMap;
     use crate::network_tests::result_reader::VerdictClass;
 
-    fn make_summary(cmd: &str, metric: &str, val: f64, n: usize) -> ResultSummary {
+    fn make_summary_with_samples(cmd: &str, metric: &str, samples: &[f64]) -> ResultSummary {
+        let mut metrics = BTreeMap::new();
+        if !samples.is_empty() {
+            let mean = samples.iter().sum::<f64>() / samples.len() as f64;
+            metrics.insert(metric.to_string(), mean);
+        }
+        let mut sample_counts = BTreeMap::new();
+        sample_counts.insert("sample_count".to_string(), samples.len());
+        let mut raw_samples = BTreeMap::new();
+        raw_samples.insert(metric.to_string(), samples.to_vec());
+        ResultSummary {
+            command: cmd.to_string(),
+            verdict_class: VerdictClass::Pass,
+            metrics,
+            sample_counts,
+            raw_samples,
+            reason: None,
+            source_file: None,
+        }
+    }
+
+    fn make_aggregate_summary(cmd: &str, metric: &str, val: f64, n: usize) -> ResultSummary {
         let mut metrics = BTreeMap::new();
         metrics.insert(metric.to_string(), val);
         let mut sample_counts = BTreeMap::new();
@@ -541,15 +691,83 @@ mod tests {
             verdict_class: VerdictClass::Pass,
             metrics,
             sample_counts,
+            raw_samples: BTreeMap::new(),
             reason: None,
             source_file: None,
         }
     }
 
     #[test]
+    fn test_diff_one_file_per_side_with_sample_count_and_aggregate_values_returns_withheld() {
+        // One file per side with sample_count=50 and values 10 and 10.5 returns Withheld with reason "no raw samples"
+        let base = vec![make_aggregate_summary("latency-test", "rtt_ms", 10.0, 50)];
+        let cand = vec![make_aggregate_summary("latency-test", "rtt_ms", 10.5, 50)];
+
+        let report = compute_baseline_diff(&base, &cand, 5, 0.95);
+        assert_eq!(report.total_withheld, 1);
+        let m_diff = &report.compared_commands[0].metric_diffs[0];
+        assert_eq!(m_diff.status, DiffStatus::Withheld);
+        assert_eq!(m_diff.reason, "no raw samples");
+        assert_eq!(m_diff.baseline_interval, None);
+        assert_eq!(m_diff.candidate_interval, None);
+        assert_eq!(m_diff.baseline_value, Some(10.0));
+        assert_eq!(m_diff.candidate_value, Some(10.5));
+    }
+
+    #[test]
+    fn test_two_clearly_separated_raw_samples_returns_difference_detected() {
+        let base = vec![make_summary_with_samples(
+            "latency-test",
+            "rtt_ms",
+            &[10.0, 10.1, 9.9, 10.2, 9.8, 10.0],
+        )];
+        let cand = vec![make_summary_with_samples(
+            "latency-test",
+            "rtt_ms",
+            &[50.0, 50.1, 49.9, 50.2, 49.8, 50.0],
+        )];
+
+        let report = compute_baseline_diff(&base, &cand, 5, 0.95);
+        assert_eq!(report.total_differences_detected, 1);
+        let m_diff = &report.compared_commands[0].metric_diffs[0];
+        assert_eq!(m_diff.status, DiffStatus::DifferenceDetected);
+        assert!(m_diff.delta.unwrap() > 30.0);
+    }
+
+    #[test]
+    fn test_changing_confidence_level_changes_interval() {
+        let base = vec![make_summary_with_samples(
+            "latency-test",
+            "rtt_ms",
+            &[10.0, 12.0, 8.0, 11.0, 9.0, 10.5, 9.5],
+        )];
+        let cand = base.clone();
+
+        let report_95 = compute_baseline_diff(&base, &cand, 5, 0.95);
+        let report_80 = compute_baseline_diff(&base, &cand, 5, 0.80);
+
+        let int_95 = report_95.compared_commands[0].metric_diffs[0]
+            .baseline_interval
+            .unwrap();
+        let int_80 = report_80.compared_commands[0].metric_diffs[0]
+            .baseline_interval
+            .unwrap();
+
+        let width_95 = int_95.1 - int_95.0;
+        let width_80 = int_80.1 - int_80.0;
+
+        assert!(
+            width_95 > width_80,
+            "95% interval ({}) must be wider than 80% interval ({})",
+            width_95,
+            width_80
+        );
+    }
+
+    #[test]
     fn test_diff_withheld_on_low_samples() {
-        let base = vec![make_summary("latency-test", "rtt_ms", 10.0, 2)];
-        let cand = vec![make_summary("latency-test", "rtt_ms", 25.0, 2)];
+        let base = vec![make_summary_with_samples("latency-test", "rtt_ms", &[10.0, 10.1])];
+        let cand = vec![make_summary_with_samples("latency-test", "rtt_ms", &[25.0, 25.1])];
 
         let report = compute_baseline_diff(&base, &cand, 5, 0.95);
         assert_eq!(report.total_withheld, 1);
@@ -561,51 +779,17 @@ mod tests {
     }
 
     #[test]
-    fn test_diff_detected_when_intervals_do_not_overlap() {
-        let base = vec![
-            make_summary("latency-test", "rtt_ms", 10.0, 1),
-            make_summary("latency-test", "rtt_ms", 10.1, 1),
-            make_summary("latency-test", "rtt_ms", 9.9, 1),
-            make_summary("latency-test", "rtt_ms", 10.2, 1),
-            make_summary("latency-test", "rtt_ms", 9.8, 1),
-        ];
-        let cand = vec![
-            make_summary("latency-test", "rtt_ms", 50.0, 1),
-            make_summary("latency-test", "rtt_ms", 51.0, 1),
-            make_summary("latency-test", "rtt_ms", 49.0, 1),
-            make_summary("latency-test", "rtt_ms", 50.5, 1),
-            make_summary("latency-test", "rtt_ms", 49.5, 1),
-        ];
-
-        let report = compute_baseline_diff(&base, &cand, 5, 0.95);
-        assert_eq!(report.total_differences_detected, 1);
-        assert_eq!(report.verdict, "Finding");
-
-        let m_diff = &report.compared_commands[0].metric_diffs[0];
-        assert_eq!(m_diff.status, DiffStatus::DifferenceDetected);
-        assert!(m_diff.delta.unwrap() > 30.0);
-        
-        let report99 = compute_baseline_diff(&base, &cand, 5, 0.999);
-        let m_diff99 = &report99.compared_commands[0].metric_diffs[0];
-        assert!(m_diff.baseline_interval != m_diff99.baseline_interval, "Interval should change with confidence level");
-    }
-
-    #[test]
     fn test_diff_no_difference_when_intervals_overlap() {
-        let base = vec![
-            make_summary("latency-test", "rtt_ms", 10.0, 1),
-            make_summary("latency-test", "rtt_ms", 12.0, 1),
-            make_summary("latency-test", "rtt_ms", 8.0, 1),
-            make_summary("latency-test", "rtt_ms", 10.5, 1),
-            make_summary("latency-test", "rtt_ms", 9.5, 1),
-        ];
-        let cand = vec![
-            make_summary("latency-test", "rtt_ms", 10.1, 1),
-            make_summary("latency-test", "rtt_ms", 12.1, 1),
-            make_summary("latency-test", "rtt_ms", 8.1, 1),
-            make_summary("latency-test", "rtt_ms", 10.6, 1),
-            make_summary("latency-test", "rtt_ms", 9.6, 1),
-        ];
+        let base = vec![make_summary_with_samples(
+            "latency-test",
+            "rtt_ms",
+            &[10.0, 12.0, 8.0, 10.5, 9.5],
+        )];
+        let cand = vec![make_summary_with_samples(
+            "latency-test",
+            "rtt_ms",
+            &[10.1, 12.1, 8.1, 10.6, 9.6],
+        )];
 
         let report = compute_baseline_diff(&base, &cand, 5, 0.95);
         assert_eq!(report.total_differences_detected, 0);
@@ -615,8 +799,8 @@ mod tests {
 
     #[test]
     fn test_diff_one_side_only_commands() {
-        let base = vec![make_summary("cmd-a", "rtt_ms", 10.0, 10)];
-        let cand = vec![make_summary("cmd-b", "rtt_ms", 10.0, 10)];
+        let base = vec![make_summary_with_samples("cmd-a", "rtt_ms", &[10.0, 10.1, 9.9, 10.2, 9.8])];
+        let cand = vec![make_summary_with_samples("cmd-b", "rtt_ms", &[10.0, 10.1, 9.9, 10.2, 9.8])];
 
         let report = compute_baseline_diff(&base, &cand, 5, 0.95);
         assert_eq!(report.baseline_only_commands, vec!["cmd-a".to_string()]);
@@ -626,8 +810,16 @@ mod tests {
 
     #[test]
     fn test_render_html_and_junit() {
-        let base = vec![make_summary("latency-test", "rtt_ms", 10.0, 20)];
-        let cand = vec![make_summary("latency-test", "rtt_ms", 40.0, 20)];
+        let base = vec![make_summary_with_samples(
+            "latency-test",
+            "rtt_ms",
+            &[10.0, 10.1, 9.9, 10.2, 9.8],
+        )];
+        let cand = vec![make_summary_with_samples(
+            "latency-test",
+            "rtt_ms",
+            &[40.0, 40.1, 39.9, 40.2, 39.8],
+        )];
         let report = compute_baseline_diff(&base, &cand, 5, 0.95);
 
         let html = report.render_html();

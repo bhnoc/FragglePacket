@@ -495,6 +495,7 @@ mod tests {
             verdict_class,
             metrics: BTreeMap::new(),
             sample_counts: BTreeMap::new(),
+            raw_samples: BTreeMap::new(),
             reason: None,
             source_file: None,
         }

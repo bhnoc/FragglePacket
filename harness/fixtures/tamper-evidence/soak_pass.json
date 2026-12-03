@@ -3,6 +3,7 @@
   "verdict": "Pass",
   "status": "pass",
   "loss_ratio": 0.001,
+  "loss_ratio_samples": [0.001, 0.001, 0.001, 0.001, 0.001, 0.001],
   "sample_count": 100,
   "duration_secs": 60
 }

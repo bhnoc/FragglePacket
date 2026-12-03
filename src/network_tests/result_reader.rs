@@ -46,6 +46,9 @@ pub struct ResultSummary {
     pub metrics: BTreeMap<String, f64>,
     /// Observed sample counts for metrics or probe trials
     pub sample_counts: BTreeMap<String, usize>,
+    /// Raw numerical sample arrays extracted from result JSON (for hypothesis tests and bootstrap CI)
+    #[serde(default)]
+    pub raw_samples: BTreeMap<String, Vec<f64>>,
     /// Optional explanatory reason (especially when Withheld or NoEvidence)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
@@ -64,6 +67,7 @@ pub fn parse_result_json(json_str: &str, file_hint: Option<&str>) -> ResultSumma
                 verdict_class: VerdictClass::Unrecognized,
                 metrics: BTreeMap::new(),
                 sample_counts: BTreeMap::new(),
+                raw_samples: BTreeMap::new(),
                 reason: Some(format!("Invalid JSON syntax: {}", e)),
                 source_file: file_hint.map(str::to_string),
             };
@@ -113,13 +117,15 @@ fn extract_summary_from_value(val: &Value, file_hint: Option<&str>) -> ResultSum
 
     let mut metrics = BTreeMap::new();
     let mut sample_counts = BTreeMap::new();
-    extract_metrics_recursive(val, "", &mut metrics, &mut sample_counts);
+    let mut raw_samples = BTreeMap::new();
+    extract_metrics_recursive(val, "", &mut metrics, &mut sample_counts, &mut raw_samples);
 
     ResultSummary {
         command,
         verdict_class,
         metrics,
         sample_counts,
+        raw_samples,
         reason,
         source_file: file_hint.map(str::to_string),
     }
@@ -219,6 +225,7 @@ fn extract_metrics_recursive(
     prefix: &str,
     metrics: &mut BTreeMap<String, f64>,
     sample_counts: &mut BTreeMap<String, usize>,
+    raw_samples: &mut BTreeMap<String, Vec<f64>>,
 ) {
     match val {
         Value::Object(map) => {
@@ -242,18 +249,43 @@ fn extract_metrics_recursive(
                         metrics.insert(key_name.clone(), num);
                     }
                 } else {
-                    extract_metrics_recursive(v, &key_name, metrics, sample_counts);
+                    extract_metrics_recursive(v, &key_name, metrics, sample_counts, raw_samples);
                 }
             }
         }
         Value::Array(arr) => {
+            // Check if array is purely numeric (raw sample array)
+            let nums: Vec<f64> = arr.iter().filter_map(|x| x.as_f64()).collect();
+            let is_numeric = !nums.is_empty() && nums.len() == arr.len();
+
+            if is_numeric {
+                raw_samples.insert(prefix.to_string(), nums.clone());
+                sample_counts.insert(prefix.to_string(), nums.len());
+
+                // If prefix ends with _samples or .samples, also map to the base metric name
+                if let Some(base) = prefix.strip_suffix("_samples") {
+                    raw_samples.insert(base.to_string(), nums.clone());
+                    sample_counts.insert(base.to_string(), nums.len());
+                } else if let Some(base) = prefix.strip_suffix(".samples") {
+                    raw_samples.insert(base.to_string(), nums.clone());
+                    sample_counts.insert(base.to_string(), nums.len());
+                }
+
+                // Also if prefix is "samples", map to "samples"
+                if prefix == "samples" {
+                    raw_samples.insert("samples".to_string(), nums.clone());
+                }
+                // Do not recurse into individual array indices as separate metrics
+                return;
+            }
+
             // Look for sample counts from array lengths
             if !prefix.is_empty() && (prefix.ends_with("samples") || prefix.ends_with("data") || prefix.ends_with("probes")) {
                 sample_counts.insert(prefix.to_string(), arr.len());
             }
             for (idx, elem) in arr.iter().enumerate() {
                 let key_name = format!("{}[{}]", prefix, idx);
-                extract_metrics_recursive(elem, &key_name, metrics, sample_counts);
+                extract_metrics_recursive(elem, &key_name, metrics, sample_counts, raw_samples);
             }
         }
         _ => {}
@@ -356,5 +388,20 @@ mod tests {
         let json = r#"{ "foo": "bar", "unknown": 123 }"#;
         let summary = parse_result_json(json, Some("odd_file"));
         assert_eq!(summary.verdict_class, VerdictClass::Unrecognized);
+    }
+
+    #[test]
+    fn parses_raw_samples() {
+        let json = r#"{
+            "command": "clock-guard",
+            "verdict": "Pass",
+            "offset_ms": 1.25,
+            "offset_ms_samples": [1.1, 1.2, 1.3, 1.25],
+            "samples": [10.0, 20.0, 30.0]
+        }"#;
+        let summary = parse_result_json(json, None);
+        assert_eq!(summary.raw_samples.get("offset_ms"), Some(&vec![1.1, 1.2, 1.3, 1.25]));
+        assert_eq!(summary.raw_samples.get("offset_ms_samples"), Some(&vec![1.1, 1.2, 1.3, 1.25]));
+        assert_eq!(summary.raw_samples.get("samples"), Some(&vec![10.0, 20.0, 30.0]));
     }
 }

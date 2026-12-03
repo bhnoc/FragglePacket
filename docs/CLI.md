@@ -446,6 +446,7 @@ Create a tamper-evident evidence bundle with SHA-256 manifest and optional signa
 | `-o, --out-dir <OUT_DIR>` | `evidence-bundle` | Destination bundle directory |
 | `--key <KEY>` | None | Optional path to Ed25519 private key file for minisign or ssh-keygen signing |
 | `--detached-sig <DETACHED_SIG>` | None | Optional path to external detached signature file to include as manifest.json.sig |
+| `--pubkey <PUBKEY>` | None | Optional path to public key file to verify supplied detached signature |
 | `--json` | false | Emit result as JSON |
 
 ### evidence-verify
@@ -468,6 +469,7 @@ Compare pre-event baseline vs during-event results per metric with sample gating
 | `-c, --candidate <CANDIDATE>` | None | Candidate result JSON file or directory (during-event or venue B) |
 | `--min-samples <MIN_SAMPLES>` | 5 | Minimum sample count required per metric before evaluating differences |
 | `--confidence-level <CONFIDENCE_LEVEL>` | 0.95 | Confidence level for intervals |
+| `--samples-key <SAMPLES_KEY>` | None | Optional key or path to raw samples array in result JSON |
 | `--html <HTML>` | None | Write standalone HTML diff report to file (zero external assets) |
 | `--junit <JUNIT>` | None | Write JUnit XML report to file |
 | `--json` | false | Emit result as JSON |

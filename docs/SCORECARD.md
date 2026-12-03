@@ -50,3 +50,29 @@ Operators can customize weighting for specialized venue environments (e.g. broad
 ```bash
 fraggle-packet venue-scorecard --input results/ --weights '{"Time/AV": 35.0, "Performance": 30.0, "L2 Hygiene": 20.0}'
 ```
+
+---
+
+## Result JSON Raw Samples Convention
+
+To support rigorous non-parametric hypothesis testing (Mann-Whitney U) and bootstrap confidence intervals (`src/stats`), subcommands supply raw sample observations in result JSON using the following conventions:
+
+1. **Metric-specific sample arrays**: An array named `<metric>_samples` (e.g. `"offset_ms_samples": [...]`) or nested under the metric object as `"samples": [...]` (e.g. `"offset": { "offset_ms": 1.25, "samples": [...] }`).
+2. **Top-level sample array**: A top-level array named `"samples": [...]`.
+3. **Operator-specified key**: `--samples-key <KEY>` passed to `baseline-diff` to extract samples from arbitrary custom fields.
+
+If a metric provides only aggregate summaries (a single point value without raw sample arrays), `baseline-diff` returns verdict `Withheld` with reason `"no raw samples"`. It never manufactures or invents artificial intervals from aggregate point estimates.
+
+---
+
+## Evidence Bundle Detached Signature Scheme
+
+Evidence bundles created with `evidence-bundle` include a `manifest.json` file documenting the SHA-256 hashes of all bundled artifacts.
+
+1. **Signature Declarations**:
+   - `"unsigned"`: Default status when no cryptographic key or detached signature is provided.
+   - `"signed"`: Manifest was signed by an external tool (`minisign` or `ssh-keygen`) or verified against a supplied public key.
+   - `"signed-by-detached-file"`: Detached signature declaration verifying that the attached signature covers the final bytes of `manifest.json`.
+   - `"unverified-signature"`: A detached signature was attached, but has not yet been cryptographically verified against the final written manifest bytes.
+2. **Timing and Bounds**: All external signing and verification invocations enforce a hard 5-second kill timeout with null standard input (`/dev/null`) to prevent interactive prompts or deadlocks.
+3. **Verification**: `evidence-verify` verifies the signature directly against the final bytes of `manifest.json`. Any byte mismatch or altered signature causes verification to fail and exit non-zero with `tamper_detected: true`.

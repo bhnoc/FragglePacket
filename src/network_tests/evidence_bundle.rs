@@ -77,14 +77,25 @@ pub fn sha256_file(path: &Path) -> io::Result<String> {
     Ok(sha256_digest(&bytes))
 }
 
-/// Create an evidence bundle directory containing copies of named files and manifest.json.
-use std::time::{Duration, Instant};
+use crate::network_tests::evidence_verify::{run_with_timeout, verify_external_signature};
 
+/// Create an evidence bundle directory containing copies of named files and manifest.json.
 pub fn create_evidence_bundle(
     file_paths: &[PathBuf],
     out_dir: &Path,
     key_path: Option<&Path>,
     detached_sig_path: Option<&Path>,
+) -> Result<EvidenceBundleReport, String> {
+    create_evidence_bundle_full(file_paths, out_dir, key_path, detached_sig_path, None)
+}
+
+/// Create an evidence bundle with optional public key verification of supplied detached signature.
+pub fn create_evidence_bundle_full(
+    file_paths: &[PathBuf],
+    out_dir: &Path,
+    key_path: Option<&Path>,
+    detached_sig_path: Option<&Path>,
+    pubkey_path: Option<&Path>,
 ) -> Result<EvidenceBundleReport, String> {
     if file_paths.is_empty() {
         return Err("No evidence files supplied to bundle".to_string());
@@ -131,22 +142,14 @@ pub fn create_evidence_bundle(
     }
 
     let mut signature_status = "unsigned".to_string();
-    let mut signer_backend = None;
     let mut signature_note = None;
-
-    if key_path.is_some() {
-        signature_status = "signed".to_string();
-    } else if detached_sig_path.is_some() {
-        signature_status = "unverified-signature".to_string();
-        signer_backend = Some("external-detached".to_string());
-    }
 
     let mut manifest = BundleManifest {
         tool: TOOL_NAME.to_string(),
         version: TOOL_VERSION.to_string(),
         created_at: Utc::now().to_rfc3339(),
         signature_status: signature_status.clone(),
-        signer_backend: signer_backend.clone(),
+        signer_backend: None,
         integrity_notice: INTEGRITY_NOTICE.to_string(),
         files: bundle_entries.clone(),
     };
@@ -157,44 +160,106 @@ pub fn create_evidence_bundle(
         fs::write(&manifest_path, &manifest_bytes).map_err(|e| e.to_string())
     };
 
-    write_manifest(&manifest)?;
-
-    let mut failed_sign = false;
-
     if let Some(sig_path) = detached_sig_path {
-        let dest_sig = out_dir.join("manifest.json.sig");
-        if fs::copy(sig_path, &dest_sig).is_err() {
-            failed_sign = true;
+        let is_minisig = sig_path.extension().map_or(false, |ext| ext == "minisig");
+        let dest_sig = if is_minisig {
+            out_dir.join("manifest.json.minisig")
         } else {
-            signature_note = Some("Attached external detached signature manifest.json.sig".to_string());
+            out_dir.join("manifest.json.sig")
+        };
+        fs::copy(sig_path, &dest_sig).map_err(|e| format!("Failed to copy detached signature: {}", e))?;
+
+        let mut verified = false;
+        if let Some(pk) = pubkey_path {
+            manifest.signature_status = "signed-by-detached-file".to_string();
+            manifest.signer_backend = Some("external-detached".to_string());
+            write_manifest(&manifest)?;
+
+            let minisig_file = out_dir.join("manifest.json.minisig");
+            let sig_file = out_dir.join("manifest.json.sig");
+            if let Ok(true) = verify_external_signature(&manifest_path, pk, &minisig_file, &sig_file) {
+                verified = true;
+                signature_status = "signed".to_string();
+                signature_note = Some("Supplied detached signature verified against manifest bytes".to_string());
+            }
+        }
+
+        if !verified {
+            signature_status = "unverified-signature".to_string();
+            manifest.signature_status = "unverified-signature".to_string();
+            manifest.signer_backend = Some("external-detached".to_string());
+            write_manifest(&manifest)?;
+            signature_note = Some("Attached external detached signature (unverified)".to_string());
         }
     } else if let Some(kpath) = key_path {
-        match attempt_external_sign(&manifest_path, kpath) {
-            Ok(backend) => {
-                signer_backend = Some(backend.clone());
-                manifest.signer_backend = signer_backend.clone();
-                write_manifest(&manifest)?;
-                signature_note = Some(format!("Manifest signed with external {} key", backend));
-            }
-            Err(e) => {
-                failed_sign = true;
-                signature_note = Some(format!("External signing was attempted but failed: {}", e));
+        // Rewrite manifest status BEFORE signing so the signature covers final bytes
+        let mut signed = false;
+        let mut backend_used = "minisign";
+
+        manifest.signature_status = "signed".to_string();
+        manifest.signer_backend = Some("minisign".to_string());
+        write_manifest(&manifest)?;
+
+        let minisig_out = out_dir.join("manifest.json.minisig");
+        let child = Command::new("minisign")
+            .arg("-s").arg(kpath)
+            .arg("-m").arg(&manifest_path)
+            .arg("-x").arg(&minisig_out)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+
+        if let Ok(c) = child {
+            if let Ok(true) = run_with_timeout(c, 5) {
+                if minisig_out.exists() {
+                    signed = true;
+                }
             }
         }
-    }
 
-    if failed_sign {
+        if !signed {
+            backend_used = "ssh-keygen";
+            manifest.signer_backend = Some("ssh-keygen".to_string());
+            write_manifest(&manifest)?;
+
+            let sig_out = out_dir.join("manifest.json.sig");
+            let child2 = Command::new("ssh-keygen")
+                .arg("-Y").arg("sign")
+                .arg("-f").arg(kpath)
+                .arg("-n").arg("fraggle-packet")
+                .arg(&manifest_path)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn();
+
+            if let Ok(c) = child2 {
+                if let Ok(true) = run_with_timeout(c, 5) {
+                    if sig_out.exists() {
+                        signed = true;
+                    }
+                }
+            }
+        }
+
+        if signed {
+            signature_status = "signed".to_string();
+            signature_note = Some(format!("Manifest signed with external {} key", backend_used));
+            // Crucial: do NOT rewrite manifest after signing!
+        } else {
+            manifest.signature_status = "unsigned".to_string();
+            manifest.signer_backend = None;
+            let _ = write_manifest(&manifest);
+            return Err("External signing failed or timed out".to_string());
+        }
+    } else {
         manifest.signature_status = "unsigned".to_string();
         manifest.signer_backend = None;
-        let _ = write_manifest(&manifest);
-        return Err("External signing failed or timed out".to_string());
+        write_manifest(&manifest)?;
     }
 
     let manifest_sha256 = sha256_digest(&fs::read(&manifest_path).unwrap_or_default());
-
-    if failed_sign {
-        return Err("External signing failed or timed out".to_string());
-    }
 
     Ok(EvidenceBundleReport {
         command: "evidence-bundle".to_string(),
@@ -210,7 +275,7 @@ pub fn create_evidence_bundle(
     })
 }
 
-fn attempt_external_sign(manifest_path: &Path, key_path: &Path) -> Result<String, String> {
+pub fn attempt_external_sign(manifest_path: &Path, key_path: &Path) -> Result<String, String> {
     let minisig_out = manifest_path.with_file_name("manifest.json.minisig");
     let child = Command::new("minisign")
         .arg("-s").arg(key_path)
@@ -249,21 +314,6 @@ fn attempt_external_sign(manifest_path: &Path, key_path: &Path) -> Result<String
     }
 
     Err("Neither minisign nor ssh-keygen succeeded in signing the manifest with the provided key".to_string())
-}
-
-fn run_with_timeout(mut child: std::process::Child, timeout_secs: u64) -> Result<bool, String> {
-    let start = Instant::now();
-    let timeout = Duration::from_secs(timeout_secs);
-    loop {
-        if let Ok(Some(status)) = child.try_wait() {
-            return Ok(status.success());
-        }
-        if start.elapsed() > timeout {
-            let _ = child.kill();
-            return Err("Timeout elapsed".into());
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
 }
 
 #[cfg(test)]
@@ -341,5 +391,43 @@ mod tests {
         assert_eq!(manifest.signature_status, "unverified-signature");
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_external_signing_timeout_with_hung_binary() {
+        use std::time::Instant;
+        let test_dir = std::env::temp_dir().join(format!("fp-hung-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&test_dir);
+        let fake_bin_dir = test_dir.join("bin");
+        fs::create_dir_all(&fake_bin_dir).unwrap();
+
+        // Create fake minisign script that sleeps for 30 seconds
+        let fake_minisign = fake_bin_dir.join("minisign");
+        fs::write(&fake_minisign, "#!/bin/sh\nsleep 30\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&fake_minisign, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+
+        let dummy_manifest = test_dir.join("manifest.json");
+        fs::write(&dummy_manifest, b"{}").unwrap();
+        let dummy_key = test_dir.join("dummy.key");
+        fs::write(&dummy_key, b"dummy-key").unwrap();
+
+        let prev_path = std::env::var("PATH").unwrap_or_default();
+        std::env::set_var("PATH", format!("{}:{}", fake_bin_dir.display(), prev_path));
+
+        let start = Instant::now();
+        let res = attempt_external_sign(&dummy_manifest, &dummy_key);
+        let elapsed = start.elapsed();
+
+        std::env::set_var("PATH", prev_path);
+
+        assert!(res.is_err(), "Hung binary must fail or time out");
+        assert!(elapsed >= std::time::Duration::from_secs(5), "Must enforce 5s timeout");
+        assert!(elapsed < std::time::Duration::from_secs(10), "Must be killed after 5s");
+
+        let _ = fs::remove_dir_all(&test_dir);
     }
 }

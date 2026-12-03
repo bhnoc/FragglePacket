@@ -4,7 +4,7 @@ use colored::*;
 use std::fs;
 use std::path::Path;
 
-use fraggle_packet::network_tests::baseline_diff::compute_baseline_diff;
+use fraggle_packet::network_tests::baseline_diff::compute_baseline_diff_with_samples_key;
 use fraggle_packet::network_tests::result_reader::read_results_from_path;
 
 #[derive(clap::Args, Debug)]
@@ -24,6 +24,10 @@ pub struct BaselineDiffArgs {
     /// Confidence level for intervals (default: 0.95)
     #[arg(long = "confidence-level", default_value_t = 0.95)]
     pub confidence_level: f64,
+
+    /// Optional key or path to raw samples array in result JSON (e.g. "samples", "rtt_samples")
+    #[arg(long = "samples-key")]
+    pub samples_key: Option<String>,
 
     /// Write standalone HTML diff report to file (zero external assets)
     #[arg(long = "html")]
@@ -85,7 +89,13 @@ pub fn run(args: &BaselineDiffArgs) {
         }
     };
 
-    let report = compute_baseline_diff(&base_results, &cand_results, args.min_samples, args.confidence_level);
+    let report = compute_baseline_diff_with_samples_key(
+        &base_results,
+        &cand_results,
+        args.min_samples,
+        args.confidence_level,
+        args.samples_key.as_deref(),
+    );
 
     if let Some(ref html_path) = args.html {
         if let Err(e) = fs::write(html_path, report.render_html()) {

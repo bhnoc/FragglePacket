@@ -3,6 +3,7 @@
   "verdict": "Pass",
   "status": "pass",
   "idle_latency_ms": 8.52,
+  "idle_latency_ms_samples": [8.41, 8.51, 8.59, 8.53, 8.42, 8.61, 8.52],
   "download_latency_ms": 14.19,
   "upload_latency_ms": 16.01,
   "sample_count": 40,

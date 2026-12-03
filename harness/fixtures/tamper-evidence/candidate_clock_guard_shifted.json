@@ -8,6 +8,7 @@
     "offset_ms": 25.0,
     "uncertainty_ms": 0.50
   },
+  "offset_ms_samples": [24.8, 25.0, 25.2, 24.9, 25.1, 25.0, 25.3],
   "max_skew_ms": 50.0,
   "sample_count": 25,
   "explanation": "clock offset shifted in candidate"
