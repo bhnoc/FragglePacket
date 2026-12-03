@@ -72,6 +72,9 @@ pub enum Platform {
     /// Its LIVE sampling path needs macOS/BSD tooling, but it accepts
     /// operator-supplied JSON and is fully usable anywhere in that mode.
     MacOsForLiveSampling,
+    /// Its LIVE sampling path needs Linux (/proc/net and ethtool), but it accepts
+    /// operator-supplied fixture files and is fully usable anywhere in that mode.
+    LinuxForLiveSampling,
 }
 
 /// Whether this host can run a command, and why not when it cannot.
@@ -237,6 +240,7 @@ impl Cmd {
     /// Availability on the host this binary is running on.
     pub fn availability(&self) -> Availability {
         let darwin = cfg!(target_os = "macos");
+        let linux = cfg!(target_os = "linux");
         match self.platform {
             Platform::AnyPlatform => Availability::Available,
             Platform::MacOsOnly if darwin => Availability::Available,
@@ -246,6 +250,10 @@ impl Cmd {
             Platform::MacOsForLiveSampling if darwin => Availability::Available,
             Platform::MacOsForLiveSampling => Availability::IngestOnly(
                 "live sampling needs macOS/BSD tooling; supply operator JSON to run it here",
+            ),
+            Platform::LinuxForLiveSampling if linux => Availability::Available,
+            Platform::LinuxForLiveSampling => Availability::IngestOnly(
+                "live sampling needs Linux (/proc/net/dev and ethtool); supply fixture files to run it here",
             ),
         }
     }
@@ -343,6 +351,7 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "vpn-matrix", bucket: Bucket::SecurityPolicy, required_inputs: &["TARGET"], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: Some("GAP-060"), summary: "VPN/encapsulation compatibility matrix: credential-free protocol reachability and real effective MTU/MSS measurement (GAP-060)" },
     Cmd { name: "wired-control", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: Some("GAP-030"), summary: "Matched wired-versus-Wi-Fi fault-domain control: withholds WLAN attribution when the two paths' public egress identities differ (GAP-030)" },
     Cmd { name: "wired-edge", bucket: Bucket::Infrastructure, required_inputs: &["BRACKET"], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: Some("GAP-058"), summary: "Wired edge/AP-uplink/LLDP/PoE health bundle: read-only ingest, refuses a conclusion without telemetry (GAP-058)" },
+    Cmd { name: "counter-linux", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::LinuxForLiveSampling, needs_privilege: false, gaps: Some("GAP-031"), summary: "Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts" },
 ];
 
 /// Commands in one bucket, in declaration order.
@@ -553,6 +562,20 @@ mod tests {
             for (i, (name, _)) in t.iter().enumerate() {
                 assert_eq!(*name, c.required_inputs[i], "{} input {i} out of order", c.name);
             }
+        }
+    }
+
+    #[test]
+    fn linux_live_sampling_commands_are_ingest_only_off_linux_not_blocked() {
+        let c = find("counter-linux").unwrap();
+        assert_eq!(c.platform, Platform::LinuxForLiveSampling);
+        match c.availability() {
+            Availability::Available => assert!(cfg!(target_os = "linux")),
+            Availability::IngestOnly(reason) => {
+                assert!(!cfg!(target_os = "linux"));
+                assert!(reason.contains("Linux"), "{reason}");
+            }
+            Availability::Unavailable(_) => panic!("must not be blocked: fixture ingest works anywhere"),
         }
     }
 

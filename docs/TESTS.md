@@ -88,6 +88,7 @@ evidence cannot support, rather than printing a plausible number.
 | GAP-066 | `burst-analysis` | Bounded burst-loss/reordering/duplication/jitter probe with queue-delay correlation |
 | GAP-069 | `process-model` | Process-model equivalence and receive-path artifact guard: withholds a directional-collapse verdict unless it reproduces across native-bidir and paired-process methods |
 | GAP-070 | `capacity-knee` | Capacity/latency-knee discovery: distinguishes a capacity plateau from directional unfairness and withholds an established claim without cross-method reproduction |
+| GAP-031 | `counter-linux` | Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts |
 
 ## Legacy and utility subcommands
 
@@ -132,7 +133,7 @@ the alternative is a confident wrong answer.
 | **Continuous monitoring, alerting, history** | This is a point-in-time diagnostic with no database and no daemon. It cannot trend, correlate across time, or page anyone. | A real NMS/OSS; `serve` exposes Prometheus gauges to feed one |
 | **Topology discovery** | No LLDP/CDP crawl and no persistent inventory, so no root-cause correlation across devices. | An NMS with a topology graph |
 | **Spatial-stream (NSS) and MLO state on macOS** | Not exposed by any known unprivileged or privileged macOS Wi-Fi CLI path. Reported as `None` with the limitation named, never guessed from MCS index. | Operator-supplied AP telemetry via `ap-compat-matrix` |
-| **Interface counters on Linux** | `load_guard::counters` shells `netstat -I <iface> -b`, which is BSD/Darwin syntax. `counter-deltas` on Linux cannot sample, and check 026 skips rather than reporting a fabricated clean result. | Run counter work on macOS until a `/proc/net/dev` reader exists |
+| **Interface counters on Linux** | `load_guard::counters` shells `netstat -I <iface> -b`, which is BSD/Darwin syntax. A Linux reader `counter-linux` now exists (fixture-tested for `/proc/net/dev`, `snmp`, `netstat`, `ethtool`), and live Linux sampling is UNVERIFIED on this macOS host. | Use `counter-linux` or fixture replay |
 | **Change infrastructure to test it** | `resilience` and `circuit-compare` observe and label an operator-performed change; they never initiate a failover or touch routing. `wired-edge` never writes switch config. | Perform the change yourself, then let the tool bracket it |
 | **Automate a captive-portal login** | `auth-portal` detects a portal and times the phases but performs no HTTP POST and holds no credential field. | Log in by hand, then re-run |
 | **Capture or require credentials** | No command has a `--password`/`--secret`/`--private-key` flag; gate 045 and 051 assert their absence, and `vpn-matrix` states inline that it never reads a VPN credential. | Credential-free reachability probes are what is offered |
