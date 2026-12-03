@@ -25,7 +25,7 @@ check_ok "cargo test covers venue diagnosis rules and profile execution" cargo_t
 # --- Profile clap validation / dry run check ---
 check_profiles_dry_run() {
     local sample_vars="TARGET=127.0.0.1,RESOLVER=1.1.1.1:53,PCAP=test.pcap,MANIFEST=manifest.json,SCAN_DUMP=scan.txt,IFACE=lo0"
-    for p in lite standard full wired-only wireless-heavy broadcast retail; do
+    for p in lite standard full wired-only wireless-heavy broadcast retail fault-dns fault-tls; do
         if ! "$BIN" venue-run --profile "$p" --vars "$sample_vars" --dry-run >/dev/null 2>&1; then
             echo "Profile $p failed dry-run validation"
             return 1
@@ -51,7 +51,7 @@ check_contains "venue-run advertises --json in --help" "--json" "$BIN" venue-run
 
 # --- Shipped profiles check ---
 profiles_exist() {
-    for p in lite standard full wired-only wireless-heavy broadcast retail; do
+    for p in lite standard full wired-only wireless-heavy broadcast retail fault-dns fault-tls; do
         if [ ! -f "$REPO_ROOT/profiles/$p.profile" ]; then
             echo "missing profiles/$p.profile"
             return 1

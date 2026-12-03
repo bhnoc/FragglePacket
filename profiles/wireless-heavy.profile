@@ -33,5 +33,5 @@ timeout: 15
 
 # step: tls_audit
 command: tls-audit
-args: --target $TARGET --mock
+args: --target $TARGET --mock --mock-scenario both-ok
 timeout: 15
