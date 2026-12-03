@@ -1,0 +1,36 @@
+{
+  "schema_version": "fragglepacket-telemetry-v1",
+  "generated_at": "2026-12-03T12:00:00Z",
+  "source_tool": "operator_export",
+  "device_id": "sw-access-01.venue.corp",
+  "device_class": "syslog_events",
+  "records": [
+    {
+      "timestamp": "2026-12-03T11:45:12Z",
+      "facility": "PM",
+      "severity": 4,
+      "mnemonic": "ERR_DISABLE",
+      "raw_message": "%PM-4-ERR_DISABLE: bpduguard error detected on Gi1/0/1, putting Gi1/0/1 in err-disable state",
+      "parsed_cause": "bpduguard",
+      "affected_interface": "GigabitEthernet1/0/1"
+    },
+    {
+      "timestamp": "2026-12-03T11:46:00Z",
+      "facility": "SW_MATM",
+      "severity": 4,
+      "mnemonic": "MACFLAP_NOTIF",
+      "raw_message": "%SW_MATM-4-MACFLAP_NOTIF: Host 00aa.bbcc.ddee in vlan 10 is flapping between port Gi1/0/12 and port Gi1/0/14",
+      "parsed_cause": "mac_flap",
+      "affected_interface": "GigabitEthernet1/0/12"
+    },
+    {
+      "timestamp": "2026-12-03T11:47:15Z",
+      "facility": "ILPOWER",
+      "severity": 5,
+      "mnemonic": "ILPOWER_POWER_DENY",
+      "raw_message": "%ILPOWER-5-ILPOWER_POWER_DENY: Interface Gi1/0/24: inline power denied. Reason: Insufficient inline power",
+      "parsed_cause": "insufficient_power",
+      "affected_interface": "GigabitEthernet1/0/24"
+    }
+  ]
+}

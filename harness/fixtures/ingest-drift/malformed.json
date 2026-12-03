@@ -1,0 +1,6 @@
+{
+  "schema_version": "fragglepacket-telemetry-v0",
+  "generated_at": "invalid-timestamp",
+  "device_class": "nonexistent_class",
+  "records": "not-an-array"
+}

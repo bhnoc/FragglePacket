@@ -88,6 +88,8 @@ evidence cannot support, rather than printing a plausible number.
 | GAP-066 | `burst-analysis` | Bounded burst-loss/reordering/duplication/jitter probe with queue-delay correlation |
 | GAP-069 | `process-model` | Process-model equivalence and receive-path artifact guard: withholds a directional-collapse verdict unless it reproduces across native-bidir and paired-process methods |
 | GAP-070 | `capacity-knee` | Capacity/latency-knee discovery: distinguishes a capacity plateau from directional unfairness and withholds an established claim without cross-method reproduction |
+| Track 5 | `ingest` | Ingest and validate operator-supplied JSON telemetry of schema fragglepacket-telemetry-v1 and run deterministic fault-detection rules |
+| Track 5 | `drift` | Reconcile intended-state configuration with observed switch telemetry to detect configuration drift |
 
 ## Legacy and utility subcommands
 

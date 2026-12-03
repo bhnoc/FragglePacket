@@ -1,0 +1,37 @@
+{
+  "schema_version": "fragglepacket-telemetry-v1",
+  "generated_at": "2026-12-03T12:00:00Z",
+  "source_tool": "operator_export",
+  "device_id": "wlc-core-01.venue.corp",
+  "device_class": "ap_radio",
+  "records": [
+    {
+      "ap_id": "AP-STADIUM-GATE4",
+      "radio_id": "radio0",
+      "band": "5ghz",
+      "channel": 36,
+      "channel_width_mhz": 40,
+      "tx_power_dbm": 17,
+      "channel_utilization_percent": 82.5,
+      "rx_noise_floor_dbm": -92,
+      "associated_client_count": 98,
+      "cpu_utilization_percent": 91.0,
+      "memory_free_bytes": 12582912,
+      "firmware_version": "17.9.4a"
+    },
+    {
+      "ap_id": "AP-STADIUM-GATE5",
+      "radio_id": "radio0",
+      "band": "5ghz",
+      "channel": 44,
+      "channel_width_mhz": 40,
+      "tx_power_dbm": 17,
+      "channel_utilization_percent": 45.0,
+      "rx_noise_floor_dbm": -94,
+      "associated_client_count": 32,
+      "cpu_utilization_percent": 35.0,
+      "memory_free_bytes": 24582912,
+      "firmware_version": "17.9.3"
+    }
+  ]
+}

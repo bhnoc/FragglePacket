@@ -80,4 +80,6 @@ pub use printer_raw::Raw9100BulkTest;
 pub use tcp_options_echo::TcpOptionsEchoTest;
 pub use quic_pmtud::QuicPmtudTest;
 pub use dns_secure::DnsSecureCompareTest;
+pub mod telemetry_ingest;
+pub mod telemetry_drift;
 

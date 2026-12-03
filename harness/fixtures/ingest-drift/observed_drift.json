@@ -1,0 +1,61 @@
+{
+  "schema_version": "fragglepacket-telemetry-v1",
+  "generated_at": "2026-12-03T12:00:00Z",
+  "source_tool": "operator_export",
+  "device_id": "sw-access-01.venue.corp",
+  "device_class": "switch_port",
+  "records": [
+    {
+      "port_id": "GigabitEthernet1/0/1",
+      "admin_status": "up",
+      "oper_status": "up",
+      "speed_mbps": 1000,
+      "duplex": "full",
+      "access_vlan": 200,
+      "trunk_allowed_vlans": [],
+      "mtu": 1500,
+      "fcs_errors": 0,
+      "late_collisions": 0,
+      "last_link_flap_seconds_ago": 86400
+    },
+    {
+      "port_id": "GigabitEthernet1/0/2",
+      "admin_status": "up",
+      "oper_status": "up",
+      "speed_mbps": 1000,
+      "duplex": "full",
+      "access_vlan": 100,
+      "trunk_allowed_vlans": [],
+      "mtu": 9000,
+      "fcs_errors": 0,
+      "late_collisions": 0,
+      "last_link_flap_seconds_ago": 86400
+    },
+    {
+      "port_id": "GigabitEthernet1/0/3",
+      "admin_status": "up",
+      "oper_status": "up",
+      "speed_mbps": 10000,
+      "duplex": "full",
+      "access_vlan": null,
+      "trunk_allowed_vlans": [10, 30],
+      "mtu": 1500,
+      "fcs_errors": 0,
+      "late_collisions": 0,
+      "last_link_flap_seconds_ago": 86400
+    },
+    {
+      "port_id": "GigabitEthernet1/0/4",
+      "admin_status": "up",
+      "oper_status": "up",
+      "speed_mbps": 1000,
+      "duplex": "full",
+      "access_vlan": 100,
+      "trunk_allowed_vlans": [],
+      "mtu": 1500,
+      "fcs_errors": 0,
+      "late_collisions": 0,
+      "last_link_flap_seconds_ago": 86400
+    }
+  ]
+}

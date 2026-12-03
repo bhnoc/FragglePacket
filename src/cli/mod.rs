@@ -198,6 +198,10 @@ pub enum Commands {
     WiredControl(commands::wired_control::WiredControlArgs),
     /// Process-model equivalence and receive-path artifact guard: withholds a directional-collapse verdict unless it reproduces across native-bidir and paired-process methods (GAP-069)
     ProcessModel(commands::process_model::ProcessModelArgs),
+    /// Ingest and validate operator-supplied JSON telemetry and run fault-detection rules
+    Ingest(commands::ingest::IngestArgs),
+    /// Reconcile intended-state configuration with observed switch telemetry to detect configuration drift
+    Drift(commands::drift::DriftArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -290,6 +294,8 @@ pub fn dispatch(args: Args) {
         Some(Commands::MulticlientFairness(a)) => commands::multiclient_fairness::run(&a),
         Some(Commands::WiredControl(a)) => commands::wired_control::run(&a),
         Some(Commands::ProcessModel(a)) => commands::process_model::run(&a),
+        Some(Commands::Ingest(a)) => commands::ingest::run(&a),
+        Some(Commands::Drift(a)) => commands::drift::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

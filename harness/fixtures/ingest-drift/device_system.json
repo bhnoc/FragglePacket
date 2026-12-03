@@ -1,0 +1,17 @@
+{
+  "schema_version": "fragglepacket-telemetry-v1",
+  "generated_at": "2026-12-03T12:00:00Z",
+  "source_tool": "operator_export",
+  "device_id": "sw-access-01.venue.corp",
+  "device_class": "device_system",
+  "records": [
+    {
+      "hostname": "sw-access-01.venue.corp",
+      "uptime_seconds": 31536000,
+      "cpu_utilization_percent": 12.5,
+      "memory_free_bytes": 1073741824,
+      "clock_offset_seconds": 2.45,
+      "ntp_synchronized": false
+    }
+  ]
+}

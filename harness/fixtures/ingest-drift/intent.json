@@ -1,0 +1,34 @@
+{
+  "schema_version": "fragglepacket-intent-v1",
+  "device_id": "sw-access-01.venue.corp",
+  "interfaces": [
+    {
+      "port_id": "GigabitEthernet1/0/1",
+      "enabled": true,
+      "access_vlan": 100,
+      "trunk_allowed_vlans": [],
+      "mtu": 1500
+    },
+    {
+      "port_id": "GigabitEthernet1/0/2",
+      "enabled": true,
+      "access_vlan": 100,
+      "trunk_allowed_vlans": [],
+      "mtu": 1500
+    },
+    {
+      "port_id": "GigabitEthernet1/0/3",
+      "enabled": true,
+      "access_vlan": null,
+      "trunk_allowed_vlans": [10, 20],
+      "mtu": 1500
+    },
+    {
+      "port_id": "GigabitEthernet1/0/4",
+      "enabled": false,
+      "access_vlan": 100,
+      "trunk_allowed_vlans": [],
+      "mtu": 1500
+    }
+  ]
+}

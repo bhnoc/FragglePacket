@@ -1,0 +1,20 @@
+{
+  "schema_version": "fragglepacket-telemetry-v1",
+  "generated_at": "2020-01-01T00:00:00Z",
+  "source_tool": "operator_export",
+  "device_id": "sw-access-01.venue.corp",
+  "device_class": "switch_port",
+  "records": [
+    {
+      "port_id": "GigabitEthernet1/0/1",
+      "admin_status": "up",
+      "oper_status": "up",
+      "speed_mbps": 1000,
+      "duplex": "full",
+      "mtu": 1500,
+      "late_collisions": 5,
+      "fcs_errors": 0,
+      "last_link_flap_seconds_ago": 86400
+    }
+  ]
+}

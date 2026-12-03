@@ -1,0 +1,21 @@
+{
+  "schema_version": "fragglepacket-telemetry-v1",
+  "generated_at": "2026-12-03T12:00:00Z",
+  "source_tool": "operator_export",
+  "device_id": "sw-access-01.venue.corp",
+  "device_class": "poe_budget",
+  "records": [
+    {
+      "chassis_id": "sw-access-01",
+      "power_supply_watts": 740.0,
+      "allocated_power_watts": 710.5,
+      "consumed_power_watts": 685.2,
+      "remaining_power_watts": 54.8,
+      "power_denied_events_count": 3,
+      "ports_over_threshold": [
+        "GigabitEthernet1/0/23",
+        "GigabitEthernet1/0/24"
+      ]
+    }
+  ]
+}

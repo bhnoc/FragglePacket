@@ -1,0 +1,29 @@
+{
+  "schema_version": "fragglepacket-telemetry-v1",
+  "generated_at": "2026-12-03T12:00:00Z",
+  "source_tool": "operator_export",
+  "device_id": "dhcp-core-01.venue.corp",
+  "device_class": "dhcp_scope",
+  "records": [
+    {
+      "scope_name": "VLAN100_GUEST",
+      "subnet": "10.100.0.0/21",
+      "total_ips": 2046,
+      "active_leases": 2038,
+      "reserved_ips": 8,
+      "free_ips": 0,
+      "exhaustion_percentage": 99.6,
+      "lease_time_seconds": 3600
+    },
+    {
+      "scope_name": "VLAN20_STAFF",
+      "subnet": "10.20.0.0/22",
+      "total_ips": 1022,
+      "active_leases": 412,
+      "reserved_ips": 10,
+      "free_ips": 600,
+      "exhaustion_percentage": 41.3,
+      "lease_time_seconds": 28800
+    }
+  ]
+}
