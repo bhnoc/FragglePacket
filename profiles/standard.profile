@@ -33,7 +33,7 @@ timeout: 15
 
 # step: cgnat_detect
 command: cgnat-detect
-args: --gateway $TARGET --mock-loopback
+args: --gateway $TARGET --mock-loopback --mock-scenario clean
 timeout: 15
 
 # step: dhcp_sanity
