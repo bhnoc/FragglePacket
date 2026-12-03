@@ -32,10 +32,6 @@ pub struct Rfc6349Config {
     pub max_bytes: Option<u64>,
     pub bottleneck_mbps: Option<f64>,
     pub mss_bytes: Option<u32>,
-    #[serde(default)]
-    pub simulate_zero_loaded_samples: bool,
-    #[serde(default)]
-    pub simulate_negative_buffer_delay: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -168,6 +164,45 @@ fn get_linux_tcp_retrans(stream: &std::net::TcpStream) -> std::io::Result<u64> {
         Ok(info.tcpi_total_retrans as u64)
     } else {
         Err(std::io::Error::last_os_error())
+    }
+}
+
+// Helper to compute loaded RTT metric
+pub fn compute_loaded_rtt(loaded_rtts: &[f64]) -> (GatedMetric<f64>, usize, Option<BootstrapCi>) {
+    if !loaded_rtts.is_empty() {
+        let mean = loaded_rtts.iter().sum::<f64>() / loaded_rtts.len() as f64;
+        let ci = bootstrap_ci(loaded_rtts, StatisticKind::Mean, &BootstrapConfig::default());
+        (GatedMetric::available(mean), loaded_rtts.len(), ci)
+    } else {
+        (GatedMetric::withheld("could not measure loaded RTT during transfer"), 0, None)
+    }
+}
+
+// Helper to compute buffer delay metric
+pub fn compute_buffer_delay(
+    baseline_rtt_metric: &GatedMetric<f64>,
+    loaded_rtt_metric: &GatedMetric<f64>,
+    bottleneck_metric: &GatedMetric<f64>,
+    loaded_rtts: &[f64],
+) -> (GatedMetric<f64>, usize, Option<BootstrapCi>) {
+    match (&baseline_rtt_metric.value, &loaded_rtt_metric.value, &bottleneck_metric.value) {
+        (Some(base), Some(_), Some(_)) if *base > 0.0 && !loaded_rtts.is_empty() => {
+            let delay_samples: Vec<f64> = loaded_rtts
+                .iter()
+                .map(|&l| ((l - *base) / *base) * 100.0)
+                .collect();
+            let delay_mean = delay_samples.iter().sum::<f64>() / delay_samples.len() as f64;
+            let ci = bootstrap_ci(&delay_samples, StatisticKind::Mean, &BootstrapConfig::default());
+            (GatedMetric::available(delay_mean), delay_samples.len(), ci)
+        }
+        _ => {
+            let reason = if loaded_rtt_metric.is_withheld() {
+                "loaded RTT was not measured during transfer"
+            } else {
+                "path RTT and bottleneck inputs were not both measured"
+            };
+            (GatedMetric::withheld(reason), 0, None)
+        }
     }
 }
 
@@ -356,22 +391,9 @@ pub fn run_rfc6349_suite(config: &Rfc6349Config) -> Rfc6349Report {
 
     // Stop probe sampler and collect measured loaded RTT samples
     probe_stop.store(true, Ordering::Relaxed);
-    let mut loaded_rtts = probe_handle.join().unwrap_or_default();
-    if config.simulate_zero_loaded_samples {
-        loaded_rtts.clear();
-    }
-    if config.simulate_negative_buffer_delay {
-        let base_rtt = baseline_rtt_metric.value.unwrap_or(10.0);
-        loaded_rtts = loaded_rtts.into_iter().map(|_| base_rtt * 0.5).collect();
-    }
+    let loaded_rtts = probe_handle.join().unwrap_or_default();
 
-    let (loaded_rtt_metric, loaded_count, loaded_ci) = if !loaded_rtts.is_empty() {
-        let mean = loaded_rtts.iter().sum::<f64>() / loaded_rtts.len() as f64;
-        let ci = bootstrap_ci(&loaded_rtts, StatisticKind::Mean, &BootstrapConfig::default());
-        (GatedMetric::available(mean), loaded_rtts.len(), ci)
-    } else {
-        (GatedMetric::withheld("could not measure loaded RTT during transfer"), 0, None)
-    };
+    let (loaded_rtt_metric, loaded_count, loaded_ci) = compute_loaded_rtt(&loaded_rtts);
 
     // Calculate throughput
     let (throughput_metric, tp_count, tp_ci) = if !interval_throughputs.is_empty() && total_sent > 0 {
@@ -445,25 +467,7 @@ pub fn run_rfc6349_suite(config: &Rfc6349Config) -> Rfc6349Report {
 
     // Buffer Delay %: ((loaded_rtt - baseline_rtt) / baseline_rtt) * 100
     // Withheld unless both path RTT and bottleneck inputs are measured, and loaded RTT was measured during transfer
-    let (buffer_delay_metric, buf_count, buf_ci) = match (&baseline_rtt_metric.value, &loaded_rtt_metric.value, &bottleneck_metric.value) {
-        (Some(base), Some(_), Some(_)) if *base > 0.0 && !loaded_rtts.is_empty() => {
-            let delay_samples: Vec<f64> = loaded_rtts
-                .iter()
-                .map(|&l| ((l - *base) / *base) * 100.0)
-                .collect();
-            let delay_mean = delay_samples.iter().sum::<f64>() / delay_samples.len() as f64;
-            let ci = bootstrap_ci(&delay_samples, StatisticKind::Mean, &BootstrapConfig::default());
-            (GatedMetric::available(delay_mean), delay_samples.len(), ci)
-        }
-        _ => {
-            let reason = if loaded_rtt_metric.is_withheld() {
-                "loaded RTT was not measured during transfer"
-            } else {
-                "path RTT and bottleneck inputs were not both measured"
-            };
-            (GatedMetric::withheld(reason), 0, None)
-        }
-    };
+    let (buffer_delay_metric, buf_count, buf_ci) = compute_buffer_delay(&baseline_rtt_metric, &loaded_rtt_metric, &bottleneck_metric, &loaded_rtts);
 
     // Ideal Transfer Time and Transfer Time Ratio (TTR)
     // Withheld unless both path RTT and bottleneck inputs are measured
@@ -592,7 +596,6 @@ mod tests {
             max_bytes: Some(1024 * 1024),
             bottleneck_mbps: None, // unmeasured bottleneck
             mss_bytes: Some(1460),
-            simulate_zero_loaded_samples: false, simulate_negative_buffer_delay: false,
         };
         let report = run_rfc6349_suite(&config);
         assert_eq!(report.status, "ok");
@@ -611,7 +614,6 @@ mod tests {
             max_bytes: Some(1024 * 1024),
             bottleneck_mbps: Some(100.0), // declared bottleneck
             mss_bytes: Some(1460),
-            simulate_zero_loaded_samples: false, simulate_negative_buffer_delay: false,
         };
         let report = run_rfc6349_suite(&config);
         assert_eq!(report.status, "ok");
@@ -632,7 +634,6 @@ mod tests {
             max_bytes: None,
             bottleneck_mbps: None,
             mss_bytes: None,
-            simulate_zero_loaded_samples: false, simulate_negative_buffer_delay: false,
         };
         let report = run_rfc6349_suite(&config);
         assert_eq!(report.status, "refused");
@@ -641,46 +642,51 @@ mod tests {
 
     #[test]
     fn rfc6349_zero_in_transfer_samples_withholds_loaded_rtt_and_buffer_delay() {
-        let config = Rfc6349Config {
-            target: "loopback".to_string(),
-            duration_secs: Some(1),
-            max_bytes: Some(1024 * 1024),
-            bottleneck_mbps: Some(100.0),
-            mss_bytes: Some(1460),
-            simulate_zero_loaded_samples: true, simulate_negative_buffer_delay: false,
-        };
-        let report = run_rfc6349_suite(&config);
-        assert_eq!(report.status, "ok");
-        assert!(report.loaded_rtt_ms.is_withheld());
-        assert_eq!(report.loaded_samples_count, 0);
-        assert!(report.loaded_rtt_ci_ms.is_none());
-        assert!(report.buffer_delay_pct.is_withheld());
-        assert_eq!(report.buffer_delay_samples_count, 0);
-        assert!(report.buffer_delay_ci.is_none());
-        assert!(report.loaded_rtt_ms.reason.as_ref().unwrap().contains("loaded RTT"));
-        assert!(report.buffer_delay_pct.reason.as_ref().unwrap().contains("loaded RTT"));
+        let loaded_rtts: Vec<f64> = vec![];
+        let (loaded_rtt_metric, loaded_count, loaded_ci) = compute_loaded_rtt(&loaded_rtts);
+        
+        assert!(loaded_rtt_metric.is_withheld());
+        assert_eq!(loaded_count, 0);
+        assert!(loaded_ci.is_none());
+        assert!(loaded_rtt_metric.reason.as_ref().unwrap().contains("loaded RTT"));
+
+        let baseline_rtt_metric = GatedMetric::available(10.0);
+        let bottleneck_metric = GatedMetric::available(100.0);
+
+        let (buffer_delay_metric, buf_count, buf_ci) = compute_buffer_delay(
+            &baseline_rtt_metric,
+            &loaded_rtt_metric,
+            &bottleneck_metric,
+            &loaded_rtts,
+        );
+
+        assert!(buffer_delay_metric.is_withheld());
+        assert_eq!(buf_count, 0);
+        assert!(buf_ci.is_none());
+        assert!(buffer_delay_metric.reason.as_ref().unwrap().contains("loaded RTT"));
     }
 
     #[test]
     fn rfc6349_buffer_delay_equals_sample_mean_and_lies_inside_ci() {
-        let config = Rfc6349Config {
-            target: "loopback".to_string(),
-            duration_secs: Some(1),
-            max_bytes: Some(1024 * 1024),
-            bottleneck_mbps: Some(100.0),
-            mss_bytes: Some(1460),
-            simulate_zero_loaded_samples: false,
-            simulate_negative_buffer_delay: true,
-        };
-        let report = run_rfc6349_suite(&config);
-        assert_eq!(report.status, "ok");
-        if report.buffer_delay_pct.is_available() {
-            let val = report.buffer_delay_pct.value.unwrap();
-            let ci = report.buffer_delay_ci.expect("CI must be present when available");
-            assert!(val < 0.0, "buffer delay value must be negative without .max(0.0) clamp");
-            assert!((val - ci.point_estimate).abs() < 1e-9, "buffer delay value must equal CI point estimate");
-            assert!(val >= ci.ci_lower && val <= ci.ci_upper, "buffer delay value must lie within CI bounds [{}, {}], got {}", ci.ci_lower, ci.ci_upper, val);
-        }
+        let baseline_rtt_metric = GatedMetric::available(10.0);
+        let bottleneck_metric = GatedMetric::available(100.0);
+        let loaded_rtts = vec![5.0, 5.0, 5.0, 5.0, 5.0]; // 50% of baseline, so buffer delay is -50%
+        
+        let (loaded_rtt_metric, _, _) = compute_loaded_rtt(&loaded_rtts);
+        
+        let (buffer_delay_metric, _, buf_ci) = compute_buffer_delay(
+            &baseline_rtt_metric,
+            &loaded_rtt_metric,
+            &bottleneck_metric,
+            &loaded_rtts,
+        );
+
+        assert!(buffer_delay_metric.is_available(), "buffer delay must be available");
+        let val = buffer_delay_metric.value.unwrap();
+        let ci = buf_ci.expect("CI must be present when available");
+        assert!(val < 0.0, "buffer delay value must be negative without .max(0.0) clamp");
+        assert!((val - ci.point_estimate).abs() < 1e-9, "buffer delay value must equal CI point estimate");
+        assert!(val >= ci.ci_lower && val <= ci.ci_upper, "buffer delay value must lie within CI bounds [{}, {}], got {}", ci.ci_lower, ci.ci_upper, val);
     }
 
     #[test]
@@ -691,7 +697,6 @@ mod tests {
             max_bytes: Some(1024 * 1024),
             bottleneck_mbps: Some(100.0),
             mss_bytes: None,
-            simulate_zero_loaded_samples: false, simulate_negative_buffer_delay: false,
         };
         let report = run_rfc6349_suite(&config);
         assert_eq!(report.status, "ok");

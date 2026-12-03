@@ -67,7 +67,6 @@ pub fn run(args: &Rfc6349Args) {
         max_bytes: args.max_bytes,
         bottleneck_mbps: args.bottleneck_mbps,
         mss_bytes: args.mss_bytes,
-        simulate_zero_loaded_samples: false, simulate_negative_buffer_delay: false,
     };
 
     let report = run_rfc6349_suite(&config);
