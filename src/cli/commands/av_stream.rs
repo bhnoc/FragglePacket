@@ -2,6 +2,9 @@
 
 use colored::*;
 
+#[cfg(target_os = "linux")]
+use std::time::{Duration, Instant};
+
 use fraggle_packet::fuzzing::is_root;
 use fraggle_packet::network_tests::av_stream::{parse_av_pcap, AvStreamReport, St2110PacingResult};
 
