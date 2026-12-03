@@ -3,7 +3,7 @@
 
 # step: wifi_airtime
 command: wifi-airtime
-args: --scan-dump $SCAN_DUMP
+args: --scan-file $SCAN_DUMP
 timeout: 15
 
 # step: wifi_passive
@@ -13,12 +13,12 @@ timeout: 15
 
 # step: rf_survey
 command: rf-survey
-args: --scan-dump $SCAN_DUMP
+args: --sample-count 5
 timeout: 15
 
 # step: roaming_check
 command: roaming
-args: --target $TARGET
+args: --wait-secs 1
 timeout: 15
 
 # step: capport_audit
@@ -28,7 +28,7 @@ timeout: 15
 
 # step: dns_audit
 command: dns-audit
-args: --venue-resolver $RESOLVER --name example.com --mock
+args: --venue-resolver $RESOLVER --name example.com --mock --mock-scenario clean
 timeout: 15
 
 # step: tls_audit

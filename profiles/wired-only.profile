@@ -22,8 +22,8 @@ args: --pcap $PCAP
 timeout: 15
 
 # step: firsthop_check
-command: firsthop
-args: --target $TARGET
+command: first-hop
+args: --gateway $TARGET
 timeout: 10
 
 # step: igmp_health

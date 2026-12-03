@@ -3,22 +3,22 @@
 
 # step: preflight_check
 command: preflight
-args: --target $TARGET
+args: --endpoint $TARGET
 timeout: 10
 
 # step: firsthop_check
-command: firsthop
-args: --target $TARGET
+command: first-hop
+args: --gateway $TARGET
 timeout: 10
 
 # step: clock_guard
 command: clock-guard
-args: --server $TARGET
+args: --ntp-server $TARGET
 timeout: 10
 
 # step: dns_audit
 command: dns-audit
-args: --venue-resolver $RESOLVER --name example.com --mock
+args: --venue-resolver $RESOLVER --name example.com --mock --mock-scenario clean
 timeout: 15
 
 # step: tls_audit

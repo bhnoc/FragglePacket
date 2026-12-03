@@ -35,6 +35,10 @@ pub struct VenueRunArgs {
     /// Output JSON manifest to stdout
     #[arg(long)]
     pub json: bool,
+
+    /// Dry run: validate commands and arguments without executing
+    #[arg(long)]
+    pub dry_run: bool,
 }
 
 pub fn run(args: &VenueRunArgs) {
@@ -82,6 +86,34 @@ pub fn run(args: &VenueRunArgs) {
     }
 
     let out_dir = Path::new(&args.output_dir);
+
+    if args.dry_run {
+        let dry_res = fraggle_packet::network_tests::profile::dry_run_profile(&profile, &vars, None);
+        if args.json {
+            println!("{}", serde_json::to_string_pretty(&dry_res).unwrap());
+        } else {
+            println!("{}", "=".repeat(70).blue());
+            println!("{}", format!(" FragglePacket Profile Dry Run: {} ", profile.name).white().on_blue().bold());
+            println!("{}", "=".repeat(70).blue());
+            for step in &dry_res.steps {
+                if step.valid {
+                    println!("{} {:<25} {:<18} OK", "✓".green(), step.name, step.command);
+                } else {
+                    println!("{} {:<25} {:<18} FAIL: {}", "✗".red(), step.name, step.command, step.error.as_deref().unwrap_or(""));
+                }
+            }
+            println!("{}", "=".repeat(70).blue());
+            if !dry_res.valid {
+                println!("{} Profile dry run failed with {} invalid step(s)", "✗".red(), dry_res.steps.iter().filter(|s| !s.valid).count());
+            } else {
+                println!("{} Profile dry run passed: all steps valid", "✓".green());
+            }
+        }
+        if !dry_res.valid {
+            std::process::exit(1);
+        }
+        return;
+    }
 
     let manifest = match execute_profile(
         &profile,

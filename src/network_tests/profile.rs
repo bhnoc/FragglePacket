@@ -559,6 +559,119 @@ fn chrono_now_iso8601() -> String {
     format!("{}.{:03}Z", now.as_secs(), now.subsec_millis())
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DryRunStepResult {
+    pub name: String,
+    pub command: String,
+    pub substituted_args: String,
+    pub valid: bool,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProfileDryRunResult {
+    pub profile_name: String,
+    pub valid: bool,
+    pub steps: Vec<DryRunStepResult>,
+}
+
+pub fn dry_run_profile(
+    profile: &Profile,
+    vars: &HashMap<String, String>,
+    custom_bin: Option<&Path>,
+) -> ProfileDryRunResult {
+    let binary = if let Some(b) = custom_bin {
+        b.to_path_buf()
+    } else {
+        std::env::current_exe().unwrap_or_else(|_| Path::new("fraggle-packet").to_path_buf())
+    };
+
+    let mut step_results = Vec::new();
+    let mut overall_valid = true;
+
+    for step in &profile.steps {
+        // 1. Variable substitution
+        let sub_args = match substitute_vars(&step.args, vars) {
+            Ok(s) => s,
+            Err(e) => {
+                overall_valid = false;
+                step_results.push(DryRunStepResult {
+                    name: step.name.clone(),
+                    command: step.command.clone(),
+                    substituted_args: step.args.clone(),
+                    valid: false,
+                    error: Some(format!("variable substitution failed: {}", e)),
+                });
+                continue;
+            }
+        };
+
+        // 2. Check command exists in registry
+        if registry::find(&step.command).is_none() {
+            overall_valid = false;
+            step_results.push(DryRunStepResult {
+                name: step.name.clone(),
+                command: step.command.clone(),
+                substituted_args: sub_args,
+                valid: false,
+                error: Some(format!("unrecognized command '{}' in registry", step.command)),
+            });
+            continue;
+        }
+
+        // 3. Dry parse check: <bin> <cmd> <args> --help
+        let tokens = tokenize_args(&sub_args);
+        let mut dry_args = vec![step.command.clone()];
+        dry_args.extend(tokens);
+        dry_args.push("--help".to_string());
+
+        let output = match Command::new(&binary).args(&dry_args).output() {
+            Ok(o) => o,
+            Err(e) => {
+                overall_valid = false;
+                step_results.push(DryRunStepResult {
+                    name: step.name.clone(),
+                    command: step.command.clone(),
+                    substituted_args: sub_args,
+                    valid: false,
+                    error: Some(format!("failed to run clap validation: {}", e)),
+                });
+                continue;
+            }
+        };
+
+        if !output.status.success() {
+            overall_valid = false;
+            let stderr_str = String::from_utf8_lossy(&output.stderr).trim().to_string();
+            step_results.push(DryRunStepResult {
+                name: step.name.clone(),
+                command: step.command.clone(),
+                substituted_args: sub_args,
+                valid: false,
+                error: Some(if stderr_str.is_empty() {
+                    format!("clap rejected arguments (exit code {:?})", output.status.code())
+                } else {
+                    stderr_str
+                }),
+            });
+        } else {
+            step_results.push(DryRunStepResult {
+                name: step.name.clone(),
+                command: step.command.clone(),
+                substituted_args: sub_args,
+                valid: true,
+                error: None,
+            });
+        }
+    }
+
+    ProfileDryRunResult {
+        profile_name: profile.name.clone(),
+        valid: overall_valid,
+        steps: step_results,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

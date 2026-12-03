@@ -23,10 +23,10 @@ timeout: 15
 
 # step: clock_guard
 command: clock-guard
-args: --server $TARGET
+args: --ntp-server $TARGET
 timeout: 10
 
 # step: media_quality
 command: media-quality
-args: --target $TARGET
+args: --interface $IFACE --target $TARGET
 timeout: 15

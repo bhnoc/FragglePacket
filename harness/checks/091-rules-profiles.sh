@@ -16,11 +16,24 @@
 #   9. diagnose-results emits valid SARIF 2.1.0 JSON ($schema, runs, results, locations).
 
 cargo_test_rules_profiles() {
-    cargo test --release --lib diagnosis:: --manifest-path "$REPO_ROOT/Cargo.toml" "$@" && \
-    cargo test --release --lib network_tests::profile:: --manifest-path "$REPO_ROOT/Cargo.toml" "$@"
+    cargo test --release --lib --manifest-path "$REPO_ROOT/Cargo.toml" -- diagnosis:: && \
+    cargo test --release --lib --manifest-path "$REPO_ROOT/Cargo.toml" -- network_tests::profile::
 }
 
 check_ok "cargo test covers venue diagnosis rules and profile execution" cargo_test_rules_profiles
+
+# --- Profile clap validation / dry run check ---
+check_profiles_dry_run() {
+    local sample_vars="TARGET=127.0.0.1,RESOLVER=1.1.1.1:53,PCAP=test.pcap,MANIFEST=manifest.json,SCAN_DUMP=scan.txt,IFACE=lo0"
+    for p in lite standard full wired-only wireless-heavy broadcast retail; do
+        if ! "$BIN" venue-run --profile "$p" --vars "$sample_vars" --dry-run >/dev/null 2>&1; then
+            echo "Profile $p failed dry-run validation"
+            return 1
+        fi
+    done
+    return 0
+}
+check_ok "all shipped profiles pass clap validation and command registry check via --dry-run" check_profiles_dry_run
 
 # --- CLI --help checks ---
 check_contains "diagnose-results advertises --dir in --help" "--dir" "$BIN" diagnose-results --help
