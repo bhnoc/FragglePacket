@@ -102,6 +102,10 @@ evidence cannot support, rather than printing a plausible number.
 | Track 1/4 | `ecmp-trace` | ECMP flow-hash path traceroute across source ports with divergence and loss detection |
 | Track 1 | `stamp` | RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay |
 | Track 7 | `soak` | Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker |
+| Track 6 | `tls-audit` | TLS 1.3 strict versus compatibility ClientHello audit and private-issuer check |
+| Track 6 | `dns-audit` | DNS large-answer, TC bit, TCP/53 fallback, split-horizon, and NXDOMAIN-hijack audit |
+| Track 6 | `quic-audit` | QUIC Initial versus TCP/443 TLS handshake timing |
+| Track 6 | `nts-check` | NTS-KE on TCP 4460 then an NTP extension check. Does not change the system clock |
 
 ## Legacy and utility subcommands
 

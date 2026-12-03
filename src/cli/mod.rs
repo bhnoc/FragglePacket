@@ -228,6 +228,14 @@ pub enum Commands {
     Stamp(commands::stamp::StampArgs),
     /// Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker
     Soak(commands::soak::SoakArgs),
+    /// TLS 1.3 strict versus compatibility ClientHello audit and private-issuer check
+    TlsAudit(commands::tls_audit::TlsAuditArgs),
+    /// DNS large-answer, TC bit, TCP/53 fallback, split-horizon, and NXDOMAIN-hijack audit
+    DnsAudit(commands::dns_audit::DnsAuditArgs),
+    /// QUIC Initial versus TCP/443 TLS handshake timing
+    QuicAudit(commands::quic_audit::QuicAuditArgs),
+    /// NTS-KE on TCP 4460 then an NTP extension check. Does not change the system clock
+    NtsCheck(commands::nts_check::NtsCheckArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -335,6 +343,10 @@ pub fn dispatch(args: Args) {
         Some(Commands::EcmpTrace(a)) => commands::ecmp_trace::run(&a),
         Some(Commands::Stamp(a)) => commands::stamp::run(&a),
         Some(Commands::Soak(a)) => commands::soak::run(&a),
+        Some(Commands::TlsAudit(a)) => commands::tls_audit::run(&a),
+        Some(Commands::DnsAudit(a)) => commands::dns_audit::run(&a),
+        Some(Commands::QuicAudit(a)) => commands::quic_audit::run(&a),
+        Some(Commands::NtsCheck(a)) => commands::nts_check::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

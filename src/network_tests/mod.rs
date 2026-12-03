@@ -95,4 +95,9 @@ pub mod av_stream;
 pub mod ecmp_trace;
 pub mod stamp;
 pub mod soak;
+pub mod probe_bounds;
+pub mod tls_audit;
+pub mod dns_audit;
+pub mod quic_audit;
+pub mod nts_check;
 

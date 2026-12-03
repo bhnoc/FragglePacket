@@ -366,6 +366,10 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "ecmp-trace", bucket: Bucket::PathMtu, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "ECMP flow-hash path traceroute across source ports with divergence and loss detection" },
     Cmd { name: "stamp", bucket: Bucket::PathMtu, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay" },
     Cmd { name: "soak", bucket: Bucket::Throughput, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker" },
+    Cmd { name: "tls-audit", bucket: Bucket::SecurityPolicy, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "TLS 1.3 strict versus compatibility ClientHello audit and private-issuer check" },
+    Cmd { name: "dns-audit", bucket: Bucket::DnsAddressing, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "DNS large-answer, TC bit, TCP/53 fallback, split-horizon, and NXDOMAIN-hijack audit" },
+    Cmd { name: "quic-audit", bucket: Bucket::PathMtu, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "QUIC Initial versus TCP/443 TLS handshake timing" },
+    Cmd { name: "nts-check", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "NTS-KE on TCP 4460 then an NTP extension check. Does not change the system clock" },
 ];
 
 /// Commands in one bucket, in declaration order.
