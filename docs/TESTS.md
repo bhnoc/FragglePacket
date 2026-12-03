@@ -106,6 +106,12 @@ evidence cannot support, rather than printing a plausible number.
 | Track 6 | `dns-audit` | DNS large-answer, TC bit, TCP/53 fallback, split-horizon, and NXDOMAIN-hijack audit |
 | Track 6 | `quic-audit` | QUIC Initial versus TCP/443 TLS handshake timing |
 | Track 6 | `nts-check` | NTS-KE on TCP 4460 then an NTP extension check. Does not change the system clock |
+| Track 8 | `idle-tcp` | Idle TCP session lifetime measurement against an operator-named reflector |
+| Track 8 | `cgnat-detect` | Carrier-Grade NAT (RFC 6598) and RFC 1918 chain detection via STUN mapping |
+| Track 8 | `capport-audit` | RFC 8910 DHCP/RA captive portal signalling and RFC 8908 JSON API audit |
+| Track 8 | `bgp-edge` | Ingest and validate BGP edge routing announcements against RPKI ROAs |
+| Track 8 | `bacnet-audit` | BACnet/IP building automation audit and Who-Is device discovery on UDP 47808 |
+| Track 8 | `pci-segmentation` | PCI-DSS boundary and network segmentation verification from reachability manifest |
 
 ## Legacy and utility subcommands
 

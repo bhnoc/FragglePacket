@@ -246,6 +246,12 @@ description is the authoritative reference.
 | `dns-audit` | DNS large-answer, TC bit, TCP/53 fallback, split-horizon, and NXDOMAIN-hijack audit |
 | `quic-audit` | QUIC Initial versus TCP/443 TLS handshake timing |
 | `nts-check` | NTS-KE on TCP 4460 then an NTP extension check. Does not change the system clock |
+| `idle-tcp` | Idle TCP session lifetime measurement against an operator-named reflector |
+| `cgnat-detect` | Carrier-Grade NAT (RFC 6598) and RFC 1918 chain detection via STUN mapping |
+| `capport-audit` | RFC 8910 DHCP/RA captive portal signalling and RFC 8908 JSON API audit |
+| `bgp-edge` | Ingest and validate BGP edge routing announcements against RPKI ROAs |
+| `bacnet-audit` | BACnet/IP building automation audit and Who-Is device discovery on UDP 47808 |
+| `pci-segmentation` | PCI-DSS boundary and network segmentation verification from reachability manifest |
 
 Shared top-level flags apply to the legacy MTU commands: `--target`, `--min`, `--max`, `--timeout-ms`, `--retries`. Full flag table in [docs/CLI.md](docs/CLI.md).
 

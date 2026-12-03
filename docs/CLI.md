@@ -127,6 +127,12 @@ fraggle-packet <cmd> --help
 | `dns-audit` | `dns-audit [OPTIONS]` | DNS large-answer, TC bit, TCP/53 fallback, split-horizon, and NXDOMAIN-hijack audit |
 | `quic-audit` | `quic-audit [OPTIONS]` | QUIC Initial versus TCP/443 TLS handshake timing |
 | `nts-check` | `nts-check [OPTIONS]` | NTS-KE on TCP 4460 then an NTP extension check. Does not change the system clock |
+| `idle-tcp` | `idle-tcp [OPTIONS]` | Idle TCP session lifetime measurement against an operator-named reflector |
+| `cgnat-detect` | `cgnat-detect [OPTIONS]` | Carrier-Grade NAT (RFC 6598) and RFC 1918 chain detection via STUN mapping |
+| `capport-audit` | `capport-audit [OPTIONS]` | RFC 8910 DHCP/RA captive portal signalling and RFC 8908 JSON API audit |
+| `bgp-edge` | `bgp-edge [OPTIONS]` | Ingest and validate BGP edge routing announcements against RPKI ROAs |
+| `bacnet-audit` | `bacnet-audit [OPTIONS]` | BACnet/IP building automation audit and Who-Is device discovery on UDP 47808 |
+| `pci-segmentation` | `pci-segmentation [OPTIONS]` | PCI-DSS boundary and network segmentation verification from reachability manifest |
 
 ## Detailed reference: legacy MTU commands
 

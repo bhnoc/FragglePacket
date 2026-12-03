@@ -236,6 +236,18 @@ pub enum Commands {
     QuicAudit(commands::quic_audit::QuicAuditArgs),
     /// NTS-KE on TCP 4460 then an NTP extension check. Does not change the system clock
     NtsCheck(commands::nts_check::NtsCheckArgs),
+    /// Idle TCP session lifetime measurement against an operator-named reflector
+    IdleTcp(commands::idle_tcp::IdleTcpArgs),
+    /// Carrier-Grade NAT (RFC 6598) and RFC 1918 chain detection via STUN mapping
+    CgnatDetect(commands::cgnat_detect::CgnatDetectArgs),
+    /// RFC 8910 DHCP/RA captive portal signalling and RFC 8908 JSON API audit
+    CapportAudit(commands::capport_audit::CapportAuditArgs),
+    /// Ingest and validate BGP edge routing announcements against RPKI ROAs
+    BgpEdge(commands::bgp_edge::BgpEdgeArgs),
+    /// BACnet/IP building automation audit and Who-Is device discovery on UDP 47808
+    BacnetAudit(commands::bacnet_audit::BacnetAuditArgs),
+    /// PCI-DSS boundary and network segmentation verification from reachability manifest
+    PciSegmentation(commands::pci_segmentation::PciSegmentationArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -347,6 +359,12 @@ pub fn dispatch(args: Args) {
         Some(Commands::DnsAudit(a)) => commands::dns_audit::run(&a),
         Some(Commands::QuicAudit(a)) => commands::quic_audit::run(&a),
         Some(Commands::NtsCheck(a)) => commands::nts_check::run(&a),
+        Some(Commands::IdleTcp(a)) => commands::idle_tcp::run(&a),
+        Some(Commands::CgnatDetect(a)) => commands::cgnat_detect::run(&a),
+        Some(Commands::CapportAudit(a)) => commands::capport_audit::run(&a),
+        Some(Commands::BgpEdge(a)) => commands::bgp_edge::run(&a),
+        Some(Commands::BacnetAudit(a)) => commands::bacnet_audit::run(&a),
+        Some(Commands::PciSegmentation(a)) => commands::pci_segmentation::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

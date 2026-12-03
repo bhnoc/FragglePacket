@@ -370,6 +370,12 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "dns-audit", bucket: Bucket::DnsAddressing, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "DNS large-answer, TC bit, TCP/53 fallback, split-horizon, and NXDOMAIN-hijack audit" },
     Cmd { name: "quic-audit", bucket: Bucket::PathMtu, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "QUIC Initial versus TCP/443 TLS handshake timing" },
     Cmd { name: "nts-check", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "NTS-KE on TCP 4460 then an NTP extension check. Does not change the system clock" },
+    Cmd { name: "idle-tcp", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Idle TCP session lifetime measurement against an operator-named reflector" },
+    Cmd { name: "cgnat-detect", bucket: Bucket::DnsAddressing, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Carrier-Grade NAT (RFC 6598) and RFC 1918 chain detection via STUN mapping" },
+    Cmd { name: "capport-audit", bucket: Bucket::DnsAddressing, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "RFC 8910 DHCP/RA captive portal signalling and RFC 8908 JSON API audit" },
+    Cmd { name: "bgp-edge", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Ingest and validate BGP edge routing announcements against RPKI ROAs" },
+    Cmd { name: "bacnet-audit", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "BACnet/IP building automation audit and Who-Is device discovery on UDP 47808" },
+    Cmd { name: "pci-segmentation", bucket: Bucket::SecurityPolicy, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "PCI-DSS boundary and network segmentation verification from reachability manifest" },
 ];
 
 /// Commands in one bucket, in declaration order.

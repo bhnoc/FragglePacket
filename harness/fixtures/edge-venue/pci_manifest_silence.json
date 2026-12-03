@@ -1,0 +1,12 @@
+{
+  "segment_name": "pos-payment-vlan",
+  "rules": [
+    {
+      "source_segment": "guest-wifi",
+      "destination": "192.0.2.1",
+      "port": 443,
+      "protocol": "tcp",
+      "expected": "deny"
+    }
+  ]
+}

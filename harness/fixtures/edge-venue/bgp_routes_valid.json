@@ -1,0 +1,12 @@
+{
+  "observed_at": 1733220000,
+  "collector": "rrc00",
+  "routes": [
+    {
+      "prefix": "198.51.100.0/24",
+      "origin_as": 65001,
+      "observed_at": 1733220000,
+      "as_path": [701, 1299, 65001]
+    }
+  ]
+}

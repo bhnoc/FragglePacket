@@ -95,4 +95,10 @@ pub mod tls_audit;
 pub mod dns_audit;
 pub mod quic_audit;
 pub mod nts_check;
+pub mod idle_tcp;
+pub mod cgnat_detect;
+pub mod capport_audit;
+pub mod bgp_edge;
+pub mod bacnet_audit;
+pub mod pci_segmentation;
 
