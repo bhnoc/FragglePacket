@@ -2,7 +2,6 @@
 
 use colored::*;
 use std::net::Ipv6Addr;
-use std::time::Duration;
 use fraggle_packet::fuzzing::is_root;
 use fraggle_packet::redact::RedactionPolicy;
 use fraggle_packet::network_tests::l2_frames::{read_pcap_frames, ParsedL2Frame};
@@ -80,7 +79,7 @@ pub fn run(args: &Ipv6FhsArgs) {
                 std::process::exit(1);
             }
         }
-    } else if let Some(iface) = &args.iface {
+    } else if let Some(_iface) = &args.iface {
         if !is_root() {
             if args.json {
                 let refusal = serde_json::json!({
@@ -98,14 +97,14 @@ pub fn run(args: &Ipv6FhsArgs) {
 
         #[cfg(target_os = "linux")]
         {
-            match run_live_capture(iface, Duration::from_secs(args.duration_secs)) {
+            match run_live_capture(_iface, std::time::Duration::from_secs(args.duration_secs)) {
                 Ok(f) => f,
                 Err(e) => {
                     if args.json {
                         let refusal = serde_json::json!({
                             "verdict": "NoEvidence",
                             "status": "refusal",
-                            "reason": format!("live capture failed on {iface}: {e}")
+                            "reason": format!("live capture failed on {_iface}: {e}")
                         });
                         println!("{}", serde_json::to_string_pretty(&refusal).unwrap());
                         return;

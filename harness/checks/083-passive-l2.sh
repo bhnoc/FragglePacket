@@ -68,9 +68,15 @@ l2_clean_out="$("$BIN" l2-listener --pcap "$FIXTURES/l2-clean.pcap" --json)"
 check_contains "l2-listener decodes LLDP" "switch-core-01" bash -c 'printf "%s" "$1"' _ "$l2_clean_out"
 check_contains "l2-listener decodes CDP" "cisco-dist-01" bash -c 'printf "%s" "$1"' _ "$l2_clean_out"
 
-# STP TCN Storm
+# STP TCN Storm: ~5s window is >= 4s STP window, so storm returns AnomalyDetected
 l2_tcn_out="$("$BIN" l2-listener --pcap "$FIXTURES/stp-tcn-storm.pcap" --json)"
 check_contains "l2-listener detects STP TCN storm" "stp_tcn_storm" bash -c 'printf "%s" "$1"' _ "$l2_tcn_out"
+check_contains "l2-listener stp-tcn-storm status is AnomalyDetected" '"status": "AnomalyDetected"' bash -c 'printf "%s" "$1"' _ "$l2_tcn_out"
+
+# L2 Listener 10s capture with no LLDP and no TCN yields Withheld (LLDP/CDP-absent gated at 30s)
+l2_10s_out="$("$BIN" l2-listener --pcap "$FIXTURES/l2-no-lldp-10s.pcap" --json)"
+check_contains "l2-listener 10s capture with no LLDP yields Withheld" '"status": "Withheld"' bash -c 'printf "%s" "$1"' _ "$l2_10s_out"
+check_contains "l2-listener 10s withheld explains window" "Observation window" bash -c 'printf "%s" "$1"' _ "$l2_10s_out"
 
 # L2 Listener Short Window yields Withheld
 l2_short_out="$("$BIN" l2-listener --pcap "$FIXTURES/arp-short-window.pcap" --json)"

@@ -7,7 +7,7 @@
 //!   a "no querier seen" verdict MUST be Withheld, never a clean pass or false alarm.
 //! - Grimlin: missing querier causes IGMP snooping switches to prune multicast groups after ~260s.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 use std::time::Duration;
 use serde::{Deserialize, Serialize};

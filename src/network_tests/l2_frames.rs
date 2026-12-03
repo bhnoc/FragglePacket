@@ -990,7 +990,7 @@ pub fn read_pcap_frames<P: AsRef<std::path::Path>>(path: P) -> Result<Vec<RawL2F
 
     let mut magic = [0u8; 4];
     reader.read_exact(&mut magic).map_err(|e| format!("pcap header read error: {e}"))?;
-    let mut chained = std::io::Read::chain(std::io::Cursor::new(magic), reader);
+    let chained = std::io::Read::chain(std::io::Cursor::new(magic), reader);
 
     let is_pcapng = magic == [0x0A, 0x0D, 0x0D, 0x0A];
     let is_pcap_be = magic == [0xA1, 0xB2, 0xC3, 0xD4] || magic == [0xA1, 0xB2, 0x3C, 0x4D];

@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
-use crate::network_tests::l2_frames::{ParsedL2Frame, L2Payload, StpBpdu, LldpPacket, CdpPacket};
+use crate::network_tests::l2_frames::{ParsedL2Frame, L2Payload};
 
 pub const MIN_STP_OBSERVATION_WINDOW_SECS: f64 = 4.0;
 pub const DEFAULT_MIN_OBSERVATION_WINDOW_SECS: f64 = 30.0;
@@ -122,7 +122,10 @@ pub fn analyse(frames: &[ParsedL2Frame], params: &L2ListenerParams, live_duratio
     let effective_secs = if duration_secs > 0.0 { duration_secs } else { 1.0 };
     let tcn_rate = (stp_tcn_count as f64) / effective_secs;
 
-    if stp_tcn_count > 0 && tcn_rate >= 0.1 {
+    let stp_window_met = duration_secs >= MIN_STP_OBSERVATION_WINDOW_SECS;
+    let lldp_window_met = duration_secs >= params.min_observation_secs;
+
+    if stp_window_met && stp_tcn_count > 0 && tcn_rate >= 0.1 {
         // TCN rate > 0.1 per second (i.e. more than 1 per 10s)
         let mut details = BTreeMap::new();
         details.insert("stp_tcn_count".to_string(), stp_tcn_count.to_string());
@@ -137,14 +140,23 @@ pub fn analyse(frames: &[ParsedL2Frame], params: &L2ListenerParams, live_duratio
     let mut status = L2ListenerStatus::Pass;
     let mut withheld_reason = None;
 
-    if frames.is_empty() || duration_secs < params.min_observation_secs {
-        status = L2ListenerStatus::Withheld;
-        withheld_reason = Some(format!(
-            "Observation window ({:.2}s) shorter than required minimum window ({:.2}s); STP periodic hello/TCN rate and discovery withheld",
-            duration_secs, params.min_observation_secs
-        ));
-    } else if !findings.is_empty() {
+    if !findings.is_empty() {
         status = L2ListenerStatus::AnomalyDetected;
+    } else if frames.is_empty() || !stp_window_met || !lldp_window_met {
+        status = L2ListenerStatus::Withheld;
+        if frames.is_empty() {
+            withheld_reason = Some("No L2 frames captured; cannot evaluate STP or LLDP/CDP".to_string());
+        } else if !stp_window_met {
+            withheld_reason = Some(format!(
+                "Observation window ({:.2}s) shorter than required STP observation window ({:.2}s); STP evaluation withheld",
+                duration_secs, MIN_STP_OBSERVATION_WINDOW_SECS
+            ));
+        } else {
+            withheld_reason = Some(format!(
+                "Observation window ({:.2}s) shorter than required LLDP/CDP observation window ({:.2}s); LLDP/CDP absence conclusion withheld",
+                duration_secs, params.min_observation_secs
+            ));
+        }
     }
 
     L2ListenerVerdict {
@@ -159,5 +171,102 @@ pub fn analyse(frames: &[ParsedL2Frame], params: &L2ListenerParams, live_duratio
         discovered_switches,
         findings,
         withheld_reason,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::network_tests::l2_frames::StpBpdu;
+
+    #[test]
+    fn test_stp_tcn_storm_on_5s_returns_anomaly_detected() {
+        let mut frames = Vec::new();
+        // 6 TCN frames over 5s
+        for i in 0..6 {
+            let offset = Duration::from_millis(i * 1000);
+            frames.push(ParsedL2Frame {
+                src_mac: [0x00, 0x11, 0x22, 0x33, 0x44, 0x55],
+                dst_mac: [0x01, 0x80, 0xc2, 0x00, 0x00, 0x00],
+                vlan_id: None,
+                ether_type: 0x0026,
+                timestamp_offset: offset,
+                payload: L2Payload::Stp(StpBpdu {
+                    protocol_id: 0,
+                    version: 0,
+                    bpdu_type: 0x80, // TCN
+                    flags: 0,
+                    root_id: None,
+                    root_path_cost: None,
+                    bridge_id: None,
+                    port_id: None,
+                    message_age: None,
+                    max_age: None,
+                    hello_time: None,
+                    forward_delay: None,
+                    is_tcn: true,
+                }),
+            });
+        }
+        let params = L2ListenerParams::default();
+        let verdict = analyse(&frames, &params, None);
+        assert_eq!(verdict.status, L2ListenerStatus::AnomalyDetected);
+        assert_eq!(verdict.findings.len(), 1);
+        assert_eq!(verdict.findings[0].rule, "stp_tcn_storm");
+        assert!(verdict.withheld_reason.is_none());
+    }
+
+    #[test]
+    fn test_no_lldp_no_tcn_10s_returns_withheld() {
+        let frames = vec![
+            ParsedL2Frame {
+                src_mac: [0x00, 0x11, 0x22, 0x33, 0x44, 0x55],
+                dst_mac: [0xff, 0xff, 0xff, 0xff, 0xff, 0xff],
+                vlan_id: None,
+                ether_type: 0x0806,
+                timestamp_offset: Duration::ZERO,
+                payload: L2Payload::Raw(vec![]),
+            },
+            ParsedL2Frame {
+                src_mac: [0x00, 0x11, 0x22, 0x33, 0x44, 0x55],
+                dst_mac: [0xff, 0xff, 0xff, 0xff, 0xff, 0xff],
+                vlan_id: None,
+                ether_type: 0x0806,
+                timestamp_offset: Duration::from_secs(10),
+                payload: L2Payload::Raw(vec![]),
+            },
+        ];
+        let params = L2ListenerParams::default();
+        let verdict = analyse(&frames, &params, None);
+        assert_eq!(verdict.status, L2ListenerStatus::Withheld);
+        assert!(verdict.findings.is_empty());
+        assert!(verdict.withheld_reason.unwrap().contains("LLDP/CDP"));
+    }
+
+    #[test]
+    fn test_clean_35s_returns_pass() {
+        let frames = vec![
+            ParsedL2Frame {
+                src_mac: [0x00, 0x11, 0x22, 0x33, 0x44, 0x55],
+                dst_mac: [0xff, 0xff, 0xff, 0xff, 0xff, 0xff],
+                vlan_id: None,
+                ether_type: 0x0806,
+                timestamp_offset: Duration::ZERO,
+                payload: L2Payload::Raw(vec![]),
+            },
+            ParsedL2Frame {
+                src_mac: [0x00, 0x11, 0x22, 0x33, 0x44, 0x55],
+                dst_mac: [0xff, 0xff, 0xff, 0xff, 0xff, 0xff],
+                vlan_id: None,
+                ether_type: 0x0806,
+                timestamp_offset: Duration::from_secs(35),
+                payload: L2Payload::Raw(vec![]),
+            },
+        ];
+        let params = L2ListenerParams::default();
+        let verdict = analyse(&frames, &params, None);
+        assert_eq!(verdict.status, L2ListenerStatus::Pass);
+        assert!(verdict.findings.is_empty());
+        assert!(verdict.withheld_reason.is_none());
     }
 }

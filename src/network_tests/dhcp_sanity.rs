@@ -6,12 +6,12 @@
 //! - Option 54 (Server Identifier) divergence.
 //! - Passive only: never transmits DHCPDISCOVER.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
-use crate::network_tests::l2_frames::{ParsedL2Frame, L2Payload, L4Ipv4Payload, ClasslessStaticRoute};
+use crate::network_tests::l2_frames::{ParsedL2Frame, L2Payload, L4Ipv4Payload};
 
 pub const MIN_DHCP_OBSERVATION_WINDOW_SECS: f64 = 4.0;
 

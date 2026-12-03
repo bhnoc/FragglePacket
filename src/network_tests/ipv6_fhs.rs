@@ -6,7 +6,7 @@
 //! - Periodic observation window: RA default interval is typically 60s - 200s (min 3.0s).
 
 use std::collections::BTreeMap;
-use std::net::{Ipv4Addr, Ipv6Addr};
+use std::net::Ipv6Addr;
 use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
