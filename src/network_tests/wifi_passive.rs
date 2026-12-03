@@ -390,20 +390,20 @@ pub fn evaluate_passive_packets(
         None
     };
 
-    let deauth_rule_status = if deauth_rate > 5.0 || deauth_disassoc_frames >= 100 {
-        let finding = format!(
-            "deauth/disassoc flood detected: {} frames observed at {:.1} frames/sec over {:.1}s",
-            deauth_disassoc_frames, deauth_rate, duration_secs
-        );
-        findings.push(finding.clone());
-        RuleStatus::Finding(finding)
-    } else if duration_secs < 30.0 {
+    let deauth_rule_status = if duration_secs < 30.0 {
         let reason = format!(
             "deauth rate evaluation requires at least 30.0s of capture (observed: {:.1}s)",
             duration_secs
         );
         withheld_reasons.push(reason.clone());
         RuleStatus::Withheld(reason)
+    } else if deauth_rate > 5.0 || deauth_disassoc_frames >= 100 {
+        let finding = format!(
+            "deauth/disassoc flood detected: {} frames observed at {:.1} frames/sec over {:.1}s",
+            deauth_disassoc_frames, deauth_rate, duration_secs
+        );
+        findings.push(finding.clone());
+        RuleStatus::Finding(finding)
     } else {
         RuleStatus::Pass
     };
@@ -714,13 +714,13 @@ mod tests {
         let bssid = [0x02, 0x00, 0x00, 0x00, 0x01, 0x03];
 
         let mut packets = Vec::new();
-        // 100 deauth frames over 10 seconds -> 10 frames/sec (flood!)
-        for i in 0..100 {
+        // 105 deauth frames over 31.5 seconds -> 3.3 frames/sec, but total > 100
+        for i in 0..105 {
             let raw = make_test_frame(false, 0, 12, false, da, sa, bssid, None, Some(7));
             let (rt, mac) = parse_radiotap(&raw).unwrap();
             let frame = parse_80211_frame(mac).ok();
             packets.push(AnalyzedPacket {
-                timestamp_sec: i as f64 * 0.1,
+                timestamp_sec: i as f64 * 0.3,
                 radiotap: rt,
                 frame,
             });
@@ -845,7 +845,7 @@ mod tests {
             }
         }
 
-        // 2. passive_deauth_flood.pcap: 100 deauth frames over 5 seconds
+        // 2. passive_deauth_flood.pcap: 105 deauth frames over ~31 seconds
         {
             let path = fixture_dir.join("passive_deauth_flood.pcap");
             let file = File::create(&path).unwrap();
@@ -853,9 +853,9 @@ mod tests {
             let bssid = [0x02, 0x00, 0x00, 0x00, 0x01, 0x01];
             let victim = [0x02, 0x00, 0x00, 0x00, 0x01, 0x02];
 
-            for i in 0..100 {
+            for i in 0..105 {
                 let deauth = make_test_frame(false, 0, 12, false, victim, bssid, bssid, None, Some(7));
-                let ts = std::time::Duration::from_millis(i * 50);
+                let ts = std::time::Duration::from_millis(i * 300);
                 writer.write_packet(&PcapPacket::new(ts, deauth.len() as u32, &deauth)).unwrap();
             }
         }

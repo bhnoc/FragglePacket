@@ -57,39 +57,54 @@ pub struct LiveLinuxDataSource;
 #[cfg(target_os = "linux")]
 impl Nl80211DataSource for LiveLinuxDataSource {
     fn station_dump(&self, iface: &str) -> Result<String, String> {
-        let output = std::process::Command::new("iw")
-            .args(["dev", iface, "station", "dump"])
-            .output()
-            .map_err(|e| format!("failed to execute iw: {e}"))?;
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(format!("iw station dump failed with status {}: {}", output.status, stderr));
-        }
-        Ok(String::from_utf8_lossy(&output.stdout).to_string())
+        run_iw_with_timeout(&["dev", iface, "station", "dump"], std::time::Duration::from_secs(5))
     }
 
     fn survey_dump(&self, iface: &str) -> Result<String, String> {
-        let output = std::process::Command::new("iw")
-            .args(["dev", iface, "survey", "dump"])
-            .output()
-            .map_err(|e| format!("failed to execute iw: {e}"))?;
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(format!("iw survey dump failed with status {}: {}", output.status, stderr));
-        }
-        Ok(String::from_utf8_lossy(&output.stdout).to_string())
+        run_iw_with_timeout(&["dev", iface, "survey", "dump"], std::time::Duration::from_secs(5))
     }
 
     fn scan_dump(&self, iface: &str) -> Result<String, String> {
-        let output = std::process::Command::new("iw")
-            .args(["dev", iface, "scan", "dump"])
-            .output()
-            .map_err(|e| format!("failed to execute iw: {e}"))?;
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(format!("iw scan dump failed with status {}: {}", output.status, stderr));
+        run_iw_with_timeout(&["dev", iface, "scan", "dump"], std::time::Duration::from_secs(10))
+    }
+}
+
+fn run_iw_with_timeout(args: &[&str], timeout: std::time::Duration) -> Result<String, String> {
+    use std::process::{Command, Stdio};
+    use std::time::Instant;
+
+    let mut child = Command::new("iw")
+        .args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("failed to execute iw: {e}"))?;
+
+    let start = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                let output = child.wait_with_output().map_err(|e| format!("failed to read iw output: {e}"))?;
+                if !status.success() {
+                    let stderr = String::from_utf8_lossy(&output.stderr);
+                    return Err(format!("iw {} failed with status {}: {}", args.join(" "), status, stderr));
+                }
+                return Ok(String::from_utf8_lossy(&output.stdout).to_string());
+            }
+            Ok(None) => {
+                if start.elapsed() > timeout {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(format!("iw {} timed out after {}s", args.join(" "), timeout.as_secs()));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!("failed to wait on iw: {e}"));
+            }
         }
-        Ok(String::from_utf8_lossy(&output.stdout).to_string())
     }
 }
 
