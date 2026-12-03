@@ -179,13 +179,13 @@ pub fn run(args: &IgmpHealthArgs) {
 }
 
 #[cfg(target_os = "linux")]
-fn run_live_capture(iface: &str, duration: Duration) -> Result<Vec<ParsedL2Frame>, String> {
+fn run_live_capture(iface: &str, duration: std::time::Duration) -> Result<Vec<ParsedL2Frame>, String> {
     use fraggle_packet::fuzzing::capture::start_capture;
     let handle = start_capture(iface, Box::new(|_| true)).map_err(|e| e.to_string())?;
     let start = std::time::Instant::now();
     let mut frames = Vec::new();
     while start.elapsed() < duration {
-        if let Some(f) = handle.recv_timeout(Duration::from_millis(100)) {
+        if let Some(f) = handle.recv_timeout(std::time::Duration::from_millis(100)) {
             let offset = start.elapsed();
             if let Some(parsed) = ParsedL2Frame::parse(&f.data, offset) {
                 frames.push(parsed);
