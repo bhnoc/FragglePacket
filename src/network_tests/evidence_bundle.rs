@@ -192,7 +192,8 @@ pub fn create_evidence_bundle_full(
             signature_note = Some("Attached external detached signature (unverified)".to_string());
         }
     } else if let Some(kpath) = key_path {
-        // Rewrite manifest status BEFORE signing so the signature covers final bytes
+        // Rewrite manifest status BEFORE signing so the signature covers final bytes.
+        // Initially set status to "signed" and backend "minisign", or update based on backend.
         let mut signed = false;
         let mut backend_used = "minisign";
 
@@ -202,6 +203,7 @@ pub fn create_evidence_bundle_full(
 
         let minisig_out = out_dir.join("manifest.json.minisig");
         let child = Command::new("minisign")
+            .arg("-S")
             .arg("-s").arg(kpath)
             .arg("-m").arg(&manifest_path)
             .arg("-x").arg(&minisig_out)
@@ -227,7 +229,7 @@ pub fn create_evidence_bundle_full(
             let child2 = Command::new("ssh-keygen")
                 .arg("-Y").arg("sign")
                 .arg("-f").arg(kpath)
-                .arg("-n").arg("fraggle-packet")
+                .arg("-n").arg("fraggle-evidence")
                 .arg(&manifest_path)
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::null())
@@ -244,9 +246,27 @@ pub fn create_evidence_bundle_full(
         }
 
         if signed {
-            signature_status = "signed".to_string();
-            signature_note = Some(format!("Manifest signed with external {} key", backend_used));
-            // Crucial: do NOT rewrite manifest after signing!
+            // After signing succeeds, if pubkey was supplied, verify the written manifest bytes.
+            // Only report "signed" if verification succeeds!
+            // If no pubkey was supplied, status is "unverified-signature" (signature present, not checked).
+            if let Some(pk) = pubkey_path {
+                let minisig_file = out_dir.join("manifest.json.minisig");
+                let sig_file = out_dir.join("manifest.json.sig");
+                let ver_ok = verify_external_signature(&manifest_path, pk, &minisig_file, &sig_file);
+                if let Ok(true) = ver_ok {
+                    signature_status = "signed".to_string();
+                    signature_note = Some(format!("Manifest signed with external {} key and verified", backend_used));
+                } else {
+                    manifest.signature_status = "unverified-signature".to_string();
+                    let _ = write_manifest(&manifest);
+                    return Err(format!("External signing succeeded with {}, but verification failed", backend_used));
+                }
+            } else {
+                signature_status = "unverified-signature".to_string();
+                manifest.signature_status = "unverified-signature".to_string();
+                write_manifest(&manifest)?;
+                signature_note = Some(format!("Manifest signed with external {} key (unverified, no --pubkey supplied)", backend_used));
+            }
         } else {
             manifest.signature_status = "unsigned".to_string();
             manifest.signer_backend = None;
@@ -278,6 +298,7 @@ pub fn create_evidence_bundle_full(
 pub fn attempt_external_sign(manifest_path: &Path, key_path: &Path) -> Result<String, String> {
     let minisig_out = manifest_path.with_file_name("manifest.json.minisig");
     let child = Command::new("minisign")
+        .arg("-S")
         .arg("-s").arg(key_path)
         .arg("-m").arg(manifest_path)
         .arg("-x").arg(&minisig_out)
@@ -298,7 +319,7 @@ pub fn attempt_external_sign(manifest_path: &Path, key_path: &Path) -> Result<St
     let child2 = Command::new("ssh-keygen")
         .arg("-Y").arg("sign")
         .arg("-f").arg(key_path)
-        .arg("-n").arg("fraggle-packet")
+        .arg("-n").arg("fraggle-evidence")
         .arg(manifest_path)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
@@ -315,6 +336,8 @@ pub fn attempt_external_sign(manifest_path: &Path, key_path: &Path) -> Result<St
 
     Err("Neither minisign nor ssh-keygen succeeded in signing the manifest with the provided key".to_string())
 }
+
+pub static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[cfg(test)]
 mod tests {
@@ -394,8 +417,88 @@ mod tests {
     }
 
     #[test]
+    fn test_standin_binary_writes_junk_not_labeled_signed() {
+        let _guard = ENV_LOCK.lock().unwrap();
+
+        let test_dir = std::env::temp_dir().join(format!("fp-standin-junk-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&test_dir);
+        let fake_bin_dir = test_dir.join("bin");
+        fs::create_dir_all(&fake_bin_dir).unwrap();
+
+        // Stand-in minisign binary that behaves like a rogue signer:
+        // When asked to sign (-S or -s), it exits 0 and writes junk to -x target.
+        // When asked to verify (-V), it exits 1 (failure) because junk is not a valid signature!
+        let fake_minisign = fake_bin_dir.join("minisign");
+        let script = r#"#!/bin/sh
+is_verify=0
+target=""
+while [ "$#" -gt 0 ]; do
+    if [ "$1" = "-V" ]; then
+        is_verify=1
+        shift
+    elif [ "$1" = "-x" ]; then
+        target="$2"
+        shift 2
+    else
+        shift
+    fi
+done
+
+if [ "$is_verify" -eq 1 ]; then
+    exit 1
+fi
+
+if [ -n "$target" ]; then
+    echo "junk signature bytes" > "$target"
+fi
+exit 0
+"#;
+        fs::write(&fake_minisign, script).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&fake_minisign, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+
+        let file1 = test_dir.join("result.json");
+        fs::write(&file1, r#"{"test": 1}"#).unwrap();
+        let key_file = test_dir.join("key.sec");
+        fs::write(&key_file, b"secret").unwrap();
+        let pub_file = test_dir.join("key.pub");
+        fs::write(&pub_file, b"untrusted-minisign-pubkey").unwrap();
+
+        let bundle_dir = test_dir.join("bundle");
+
+        let prev_path = std::env::var("PATH").unwrap_or_default();
+        std::env::set_var("PATH", format!("{}:{}", fake_bin_dir.display(), prev_path));
+
+        let res = create_evidence_bundle_full(
+            &[file1],
+            &bundle_dir,
+            Some(&key_file),
+            None,
+            Some(&pub_file),
+        );
+
+        std::env::set_var("PATH", prev_path);
+
+        // Stand-in writing junk must NOT be labeled signed (either returns Err or signature_status != signed)
+        match res {
+            Ok(report) => {
+                assert_ne!(report.signature_status, "signed", "Stand-in writing junk must NOT be labeled signed");
+            }
+            Err(_) => {
+                // Expected failure: external signing produced unverified signature, non-zero error returned
+            }
+        }
+
+        let _ = fs::remove_dir_all(&test_dir);
+    }
+
+    #[test]
     fn test_external_signing_timeout_with_hung_binary() {
         use std::time::Instant;
+        let _guard = ENV_LOCK.lock().unwrap();
         let test_dir = std::env::temp_dir().join(format!("fp-hung-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&test_dir);
         let fake_bin_dir = test_dir.join("bin");

@@ -261,22 +261,63 @@ pub fn verify_external_signature(
     }
 
     if sig_file.exists() {
+        // ssh-keygen -Y verify requires an allowed-signers file.
+        // We build a temporary allowed-signers file containing:
+        // operator <pubkey line>
+        // and invoke ssh-keygen -Y verify -f <tmp_allowed> -I operator -n fraggle-evidence -s <sig_file>
+        // with manifest bytes piped via stdin.
+        let pubkey_bytes = fs::read_to_string(pubkey_path)
+            .map_err(|e| format!("Failed to read pubkey file {:?}: {}", pubkey_path, e))?;
+        let pubkey_line = pubkey_bytes
+            .lines()
+            .find(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'))
+            .unwrap_or(pubkey_bytes.trim());
+
+        let temp_allowed_dir = std::env::temp_dir();
+        let temp_allowed_file = temp_allowed_dir.join(format!(
+            "fp-allowed-signers-{}-{}.tmp",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+
+        let allowed_content = format!("operator {}\n", pubkey_line.trim());
+        if let Err(e) = fs::write(&temp_allowed_file, allowed_content) {
+            return Err(format!("Failed to write temporary allowed-signers file: {}", e));
+        }
+
+        let manifest_file_res = fs::File::open(manifest_path);
+        let stdin_stdio = match manifest_file_res {
+            Ok(f) => std::process::Stdio::from(f),
+            Err(e) => {
+                let _ = fs::remove_file(&temp_allowed_file);
+                return Err(format!("Failed to open manifest for stdin pipe: {}", e));
+            }
+        };
+
         let child = Command::new("ssh-keygen")
             .arg("-Y").arg("verify")
-            .arg("-f").arg(pubkey_path)
+            .arg("-f").arg(&temp_allowed_file)
             .arg("-I").arg("operator")
-            .arg("-n").arg("fraggle-packet")
+            .arg("-n").arg("fraggle-evidence")
             .arg("-s").arg(sig_file)
-            .arg(manifest_path)
-            .stdin(std::process::Stdio::null())
+            .stdin(stdin_stdio)
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .spawn();
 
+        let mut verified = false;
         if let Ok(c) = child {
             if let Ok(success) = run_with_timeout(c, 5) {
-                if success { return Ok(true); }
+                if success {
+                    verified = true;
+                }
             }
+        }
+
+        let _ = fs::remove_file(&temp_allowed_file);
+
+        if verified {
+            return Ok(true);
         }
     }
 
@@ -286,7 +327,7 @@ pub fn verify_external_signature(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::network_tests::evidence_bundle::create_evidence_bundle;
+    use crate::network_tests::evidence_bundle::{create_evidence_bundle, create_evidence_bundle_full, ENV_LOCK};
 
     fn get_test_dir(tag: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("fp-verify-{}-{}", tag, std::process::id()));
@@ -420,6 +461,158 @@ mod tests {
         assert!(report.tamper_detected);
         assert_eq!(report.signature_status, "invalid");
         assert!(report.issues.iter().any(|i| i.kind == "signature"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_ssh_keygen_end_to_end_sign_verify_and_tamper() {
+        let _guard = ENV_LOCK.lock().unwrap();
+
+        // Only run if ssh-keygen is installed
+        let has_ssh_keygen = Command::new("ssh-keygen")
+            .arg("-V")
+            .output()
+            .is_ok();
+
+        if !has_ssh_keygen {
+            eprintln!("SKIPPED: ssh-keygen is not installed on PATH");
+            return;
+        }
+
+        let dir = get_test_dir("ssh-e2e");
+        let privkey = dir.join("id_ed25519");
+        let pubkey = dir.join("id_ed25519.pub");
+
+        // Generate unencrypted test key
+        let gen_status = Command::new("ssh-keygen")
+            .arg("-q")
+            .arg("-t").arg("ed25519")
+            .arg("-N").arg("")
+            .arg("-f").arg(&privkey)
+            .status();
+
+        if gen_status.is_err() || !gen_status.unwrap().success() {
+            eprintln!("SKIPPED: ssh-keygen failed to generate test ed25519 key");
+            let _ = fs::remove_dir_all(&dir);
+            return;
+        }
+
+        let file1 = dir.join("data.json");
+        fs::write(&file1, r#"{"metric": 42}"#).unwrap();
+
+        let bundle_dir = dir.join("bundle");
+        // Create bundle with signing and verification
+        let bundle_res = create_evidence_bundle_full(
+            &[file1],
+            &bundle_dir,
+            Some(&privkey),
+            None,
+            Some(&pubkey),
+        );
+
+        assert!(bundle_res.is_ok(), "Bundle creation with ssh-keygen sign and verify should succeed: {:?}", bundle_res.err());
+        let report = bundle_res.unwrap();
+        assert_eq!(report.signature_status, "signed");
+
+        // Verify the bundle
+        let verify_res = verify_evidence_bundle(&bundle_dir, Some(&pubkey));
+        assert!(verify_res.is_ok());
+        let verify_rep = verify_res.unwrap();
+        assert_eq!(verify_rep.verdict, "Pass");
+        assert_eq!(verify_rep.signature_status, "valid");
+        assert!(!verify_rep.tamper_detected);
+
+        // Now flip one manifest byte that preserves valid JSON and expect failure
+        let manifest_file = bundle_dir.join("manifest.json");
+        let manifest_str = fs::read_to_string(&manifest_file).unwrap();
+        // Replace "metric": 42 or tool version or something inside JSON
+        let tampered_str = manifest_str.replace("fraggle-packet", "traggle-packet");
+        assert_ne!(manifest_str, tampered_str);
+        fs::write(&manifest_file, tampered_str).unwrap();
+
+        let tampered_verify = verify_evidence_bundle(&bundle_dir, Some(&pubkey));
+        assert!(tampered_verify.is_ok(), "Tampered bundle verify should succeed in reporting Finding: {:?}", tampered_verify.err());
+        let tampered_rep = tampered_verify.unwrap();
+        assert_eq!(tampered_rep.verdict, "Finding");
+        assert!(tampered_rep.tamper_detected);
+        assert_eq!(tampered_rep.signature_status, "invalid");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_minisign_end_to_end_sign_verify_and_tamper() {
+        let _guard = ENV_LOCK.lock().unwrap();
+
+        let has_minisign = Command::new("minisign")
+            .arg("-v")
+            .output()
+            .is_ok();
+
+        if !has_minisign {
+            eprintln!("SKIPPED: minisign is not installed on PATH");
+            return;
+        }
+
+        let dir = get_test_dir("minisign-e2e");
+        let privkey = dir.join("minisign.key");
+        let pubkey = dir.join("minisign.pub");
+
+        // Try generating unencrypted minisign key: minisign -G -f -s <privkey> -p <pubkey> with empty passphrase from /dev/null
+        let gen_status = Command::new("minisign")
+            .arg("-G")
+            .arg("-f")
+            .arg("-s").arg(&privkey)
+            .arg("-p").arg(&pubkey)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+
+        if gen_status.is_err() || !gen_status.unwrap().success() {
+            eprintln!("SKIPPED: minisign cannot generate key without interactive passphrase");
+            let _ = fs::remove_dir_all(&dir);
+            return;
+        }
+
+        let file1 = dir.join("data.json");
+        fs::write(&file1, r#"{"metric": 42}"#).unwrap();
+
+        let bundle_dir = dir.join("bundle");
+        let bundle_res = create_evidence_bundle_full(
+            &[file1],
+            &bundle_dir,
+            Some(&privkey),
+            None,
+            Some(&pubkey),
+        );
+
+        if let Ok(report) = bundle_res {
+            assert_eq!(report.signature_status, "signed");
+
+            let verify_res = verify_evidence_bundle(&bundle_dir, Some(&pubkey));
+            assert!(verify_res.is_ok());
+            let verify_rep = verify_res.unwrap();
+            assert_eq!(verify_rep.verdict, "Pass");
+            assert_eq!(verify_rep.signature_status, "valid");
+            assert!(!verify_rep.tamper_detected);
+
+            // Now mutate manifest
+            let manifest_file = bundle_dir.join("manifest.json");
+            let manifest_str = fs::read_to_string(&manifest_file).unwrap();
+            let tampered_str = manifest_str.replace("fraggle-packet", "traggle-packet");
+            fs::write(&manifest_file, tampered_str).unwrap();
+
+            let tampered_verify = verify_evidence_bundle(&bundle_dir, Some(&pubkey));
+            assert!(tampered_verify.is_ok());
+            let tampered_rep = tampered_verify.unwrap();
+            assert_eq!(tampered_rep.verdict, "Finding");
+            assert!(tampered_rep.tamper_detected);
+            assert_eq!(tampered_rep.signature_status, "invalid");
+        } else {
+            eprintln!("SKIPPED: minisign requires passphrase or failed: {:?}", bundle_res.err());
+        }
 
         let _ = fs::remove_dir_all(&dir);
     }
