@@ -216,6 +216,12 @@ pub enum Commands {
     DhcpSanity(commands::dhcp_sanity::DhcpSanityArgs),
     /// Passive IGMP health auditor: verify IGMP querier presence and query intervals
     IgmpHealth(commands::igmp_health::IgmpHealthArgs),
+    /// IEEE 1588 PTPv2 clock health: decodes Announce/Sync/Follow_Up, checks domain alignment and grandmaster stability
+    PtpHealth(commands::ptp_health::PtpHealthArgs),
+    /// Stage lighting protocol health: decodes sACN E1.31 and Art-Net universes, sources, priorities, and contention
+    StageLighting(commands::stage_lighting::StageLightingArgs),
+    /// Audio/video stream quality: computes RFC 3550 RTP jitter/loss/reorder and SMPTE ST 2110-21 pacing
+    AvStream(commands::av_stream::AvStreamArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -317,6 +323,9 @@ pub fn dispatch(args: Args) {
         Some(Commands::Ipv6Fhs(a)) => commands::ipv6_fhs::run(&a),
         Some(Commands::DhcpSanity(a)) => commands::dhcp_sanity::run(&a),
         Some(Commands::IgmpHealth(a)) => commands::igmp_health::run(&a),
+        Some(Commands::PtpHealth(a)) => commands::ptp_health::run(&a),
+        Some(Commands::StageLighting(a)) => commands::stage_lighting::run(&a),
+        Some(Commands::AvStream(a)) => commands::av_stream::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

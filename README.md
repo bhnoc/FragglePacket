@@ -236,6 +236,9 @@ description is the authoritative reference.
 | `ipv6-fhs` | Passive IPv6 First-Hop Security: audit Router Advertisements and RDNSS DNS |
 | `dhcp-sanity` | Passive DHCPv4 sanity checker: audit DHCP offers, Option 121 routes, and rogue servers |
 | `igmp-health` | Passive IGMP health auditor: verify IGMP querier presence and query intervals |
+| `ptp-health` | IEEE 1588 PTPv2 clock health: decodes Announce/Sync/Follow_Up, checks domain alignment and grandmaster stability |
+| `stage-lighting` | Stage lighting protocol health: decodes sACN E1.31 and Art-Net universes, sources, priorities, and contention |
+| `av-stream` | Audio/video stream quality: computes RFC 3550 RTP jitter/loss/reorder and SMPTE ST 2110-21 pacing |
 
 Shared top-level flags apply to the legacy MTU commands: `--target`, `--min`, `--max`, `--timeout-ms`, `--retries`. Full flag table in [docs/CLI.md](docs/CLI.md).
 

@@ -360,6 +360,9 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "ipv6-fhs", bucket: Bucket::SecurityPolicy, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Passive IPv6 First-Hop Security: audit Router Advertisements and RDNSS DNS" },
     Cmd { name: "dhcp-sanity", bucket: Bucket::DnsAddressing, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Passive DHCPv4 sanity checker: audit DHCP offers, Option 121 routes, and rogue servers" },
     Cmd { name: "igmp-health", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Passive IGMP health auditor: verify IGMP querier presence and query intervals" },
+    Cmd { name: "ptp-health", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "IEEE 1588 PTPv2 clock health: decodes Announce/Sync/Follow_Up, checks domain alignment and grandmaster stability" },
+    Cmd { name: "stage-lighting", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Stage lighting protocol health: decodes sACN E1.31 and Art-Net universes, sources, priorities, and contention" },
+    Cmd { name: "av-stream", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Audio/video stream quality: computes RFC 3550 RTP jitter/loss/reorder and SMPTE ST 2110-21 pacing" },
 ];
 
 /// Commands in one bucket, in declaration order.

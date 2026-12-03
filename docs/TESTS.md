@@ -96,6 +96,9 @@ evidence cannot support, rather than printing a plausible number.
 | Track 3 | `ipv6-fhs` | Passive IPv6 First-Hop Security: audit Router Advertisements and RDNSS DNS |
 | Track 3 | `dhcp-sanity` | Passive DHCPv4 sanity checker: audit DHCP offers, Option 121 routes, and rogue servers |
 | Track 3 | `igmp-health` | Passive IGMP health auditor: verify IGMP querier presence and query intervals |
+| Track 8 | `ptp-health` | IEEE 1588 PTPv2 clock health: decodes Announce/Sync/Follow_Up, checks domain alignment and grandmaster stability |
+| Track 8 | `stage-lighting` | Stage lighting protocol health: decodes sACN E1.31 and Art-Net universes, sources, priorities, and contention |
+| Track 8 | `av-stream` | Audio/video stream quality: computes RFC 3550 RTP jitter/loss/reorder and SMPTE ST 2110-21 pacing |
 
 ## Legacy and utility subcommands
 

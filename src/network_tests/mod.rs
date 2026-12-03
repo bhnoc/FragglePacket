@@ -89,4 +89,7 @@ pub mod l2_listener;
 pub mod ipv6_fhs;
 pub mod dhcp_sanity;
 pub mod igmp_health;
+pub mod ptp_health;
+pub mod stage_lighting;
+pub mod av_stream;
 
