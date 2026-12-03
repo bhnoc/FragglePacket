@@ -83,4 +83,7 @@ pub use dns_secure::DnsSecureCompareTest;
 pub mod counter_linux;
 pub mod telemetry_ingest;
 pub mod telemetry_drift;
+pub mod ptp_health;
+pub mod stage_lighting;
+pub mod av_stream;
 

@@ -206,6 +206,12 @@ pub enum Commands {
     Ingest(commands::ingest::IngestArgs),
     /// Reconcile intended-state configuration with observed switch telemetry to detect configuration drift
     Drift(commands::drift::DriftArgs),
+    /// IEEE 1588 PTPv2 clock health: decodes Announce/Sync/Follow_Up, checks domain alignment and grandmaster stability
+    PtpHealth(commands::ptp_health::PtpHealthArgs),
+    /// Stage lighting protocol health: decodes sACN E1.31 and Art-Net universes, sources, priorities, and contention
+    StageLighting(commands::stage_lighting::StageLightingArgs),
+    /// Audio/video stream quality: computes RFC 3550 RTP jitter/loss/reorder and SMPTE ST 2110-21 pacing
+    AvStream(commands::av_stream::AvStreamArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -302,6 +308,9 @@ pub fn dispatch(args: Args) {
         Some(Commands::CounterLinux(a)) => commands::counter_linux::run(&a),
         Some(Commands::Ingest(a)) => commands::ingest::run(&a),
         Some(Commands::Drift(a)) => commands::drift::run(&a),
+        Some(Commands::PtpHealth(a)) => commands::ptp_health::run(&a),
+        Some(Commands::StageLighting(a)) => commands::stage_lighting::run(&a),
+        Some(Commands::AvStream(a)) => commands::av_stream::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

@@ -91,6 +91,9 @@ evidence cannot support, rather than printing a plausible number.
 | GAP-031 | `counter-linux` | Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts |
 | Track 5 | `ingest` | Ingest and validate operator-supplied JSON telemetry of schema fragglepacket-telemetry-v1 and run deterministic fault-detection rules |
 | Track 5 | `drift` | Reconcile intended-state configuration with observed switch telemetry to detect configuration drift |
+| Track 8 | `ptp-health` | IEEE 1588 PTPv2 clock health: decodes Announce/Sync/Follow_Up, checks domain alignment and grandmaster stability |
+| Track 8 | `stage-lighting` | Stage lighting protocol health: decodes sACN E1.31 and Art-Net universes, sources, priorities, and contention |
+| Track 8 | `av-stream` | Audio/video stream quality: computes RFC 3550 RTP jitter/loss/reorder and SMPTE ST 2110-21 pacing |
 
 ## Legacy and utility subcommands
 

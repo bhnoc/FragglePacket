@@ -355,6 +355,9 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "counter-linux", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::LinuxForLiveSampling, needs_privilege: false, gaps: Some("GAP-031"), summary: "Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts" },
     Cmd { name: "ingest", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Ingest and validate operator-supplied JSON telemetry and run fault-detection rules" },
     Cmd { name: "drift", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Reconcile intended-state configuration with observed switch telemetry to detect configuration drift" },
+    Cmd { name: "ptp-health", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "IEEE 1588 PTPv2 clock health: decodes Announce/Sync/Follow_Up, checks domain alignment and grandmaster stability" },
+    Cmd { name: "stage-lighting", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Stage lighting protocol health: decodes sACN E1.31 and Art-Net universes, sources, priorities, and contention" },
+    Cmd { name: "av-stream", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Audio/video stream quality: computes RFC 3550 RTP jitter/loss/reorder and SMPTE ST 2110-21 pacing" },
 ];
 
 /// Commands in one bucket, in declaration order.

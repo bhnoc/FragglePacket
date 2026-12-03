@@ -80,4 +80,7 @@ pub mod flap_detect;
 pub mod counter_linux;
 pub mod ingest;
 pub mod drift;
+pub mod ptp_health;
+pub mod stage_lighting;
+pub mod av_stream;
 
