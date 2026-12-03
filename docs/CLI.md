@@ -123,6 +123,10 @@ fraggle-packet <cmd> --help
 | `ecmp-trace` | `ecmp-trace [OPTIONS]` | ECMP flow-hash path traceroute across source ports with divergence and loss detection |
 | `stamp` | `stamp [OPTIONS]` | RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay |
 | `soak` | `soak [OPTIONS]` | Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker |
+| `tls-audit` | `tls-audit [OPTIONS]` | TLS 1.3 strict versus compatibility ClientHello audit and private-issuer check |
+| `dns-audit` | `dns-audit [OPTIONS]` | DNS large-answer, TC bit, TCP/53 fallback, split-horizon, and NXDOMAIN-hijack audit |
+| `quic-audit` | `quic-audit [OPTIONS]` | QUIC Initial versus TCP/443 TLS handshake timing |
+| `nts-check` | `nts-check [OPTIONS]` | NTS-KE on TCP 4460 then an NTP extension check. Does not change the system clock |
 
 ## Detailed reference: legacy MTU commands
 

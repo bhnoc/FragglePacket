@@ -242,6 +242,10 @@ description is the authoritative reference.
 | `ecmp-trace` | ECMP flow-hash path traceroute across source ports with divergence and loss detection |
 | `stamp` | RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay |
 | `soak` | Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker |
+| `tls-audit` | TLS 1.3 strict versus compatibility ClientHello audit and private-issuer check |
+| `dns-audit` | DNS large-answer, TC bit, TCP/53 fallback, split-horizon, and NXDOMAIN-hijack audit |
+| `quic-audit` | QUIC Initial versus TCP/443 TLS handshake timing |
+| `nts-check` | NTS-KE on TCP 4460 then an NTP extension check. Does not change the system clock |
 
 Shared top-level flags apply to the legacy MTU commands: `--target`, `--min`, `--max`, `--timeout-ms`, `--retries`. Full flag table in [docs/CLI.md](docs/CLI.md).
 
