@@ -32,6 +32,8 @@ pub struct Rfc6349Config {
     pub max_bytes: Option<u64>,
     pub bottleneck_mbps: Option<f64>,
     pub mss_bytes: Option<u32>,
+    #[serde(default)]
+    pub simulate_zero_loaded_samples: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -39,8 +41,8 @@ pub struct Rfc6349Report {
     pub status: String,
     pub verdict: String,
     pub target: String,
-    pub mtu_bytes: u32,
-    pub mss_bytes: u32,
+    pub mtu_bytes: GatedMetric<u32>,
+    pub mss_bytes: GatedMetric<u32>,
     pub baseline_rtt_ms: GatedMetric<f64>,
     pub baseline_samples_count: usize,
     pub baseline_rtt_ci_ms: Option<BootstrapCi>,
@@ -71,6 +73,80 @@ pub struct Rfc6349Report {
     pub refusal_reason: Option<String>,
 }
 
+fn read_tcp_maxseg(stream: &TcpStream) -> Option<u32> {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    {
+        use std::os::unix::io::AsRawFd;
+        let fd = stream.as_raw_fd();
+        let mut mss: libc::c_int = 0;
+        let mut len = std::mem::size_of::<libc::c_int>() as libc::socklen_t;
+        let rc = unsafe {
+            libc::getsockopt(
+                fd,
+                libc::IPPROTO_TCP,
+                libc::TCP_MAXSEG,
+                &mut mss as *mut _ as *mut libc::c_void,
+                &mut len,
+            )
+        };
+        if rc == 0 && mss > 0 {
+            return Some(mss as u32);
+        }
+    }
+    let _ = stream;
+    None
+}
+
+fn measure_interface_mtu(target_addr: &SocketAddr) -> Option<u32> {
+    let target_ip = target_addr.ip().to_string();
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(output) = std::process::Command::new("route")
+            .args(["get", &target_ip])
+            .output()
+        {
+            let text = String::from_utf8_lossy(&output.stdout);
+            for line in text.lines() {
+                let tokens: Vec<&str> = line.split_whitespace().collect();
+                if tokens.len() >= 2 && tokens[0] == "interface:" {
+                    let iface = tokens[1];
+                    if let Ok(if_out) = std::process::Command::new("ifconfig").arg(iface).output() {
+                        let if_text = String::from_utf8_lossy(&if_out.stdout);
+                        let if_tokens: Vec<&str> = if_text.split_whitespace().collect();
+                        if let Some(w) = if_tokens.windows(2).find(|w| w[0] == "mtu") {
+                            if let Ok(m) = w[1].parse::<u32>() {
+                                return Some(m);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(output) = std::process::Command::new("ip")
+            .args(["route", "get", &target_ip])
+            .output()
+        {
+            let text = String::from_utf8_lossy(&output.stdout);
+            let tokens: Vec<&str> = text.split_whitespace().collect();
+            if let Some(pos) = tokens.iter().position(|&x| x == "dev") {
+                if let Some(dev) = tokens.get(pos + 1) {
+                    let mtu_path = format!("/sys/class/net/{}/mtu", dev);
+                    if let Ok(s) = std::fs::read_to_string(mtu_path) {
+                        if let Ok(m) = s.trim().parse::<u32>() {
+                            return Some(m);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let _ = target_ip;
+    None
+}
+
 #[cfg(target_os = "linux")]
 fn get_linux_tcp_retrans(stream: &std::net::TcpStream) -> std::io::Result<u64> {
     use std::os::unix::io::AsRawFd;
@@ -80,7 +156,7 @@ fn get_linux_tcp_retrans(stream: &std::net::TcpStream) -> std::io::Result<u64> {
     let res = unsafe {
         libc::getsockopt(
             fd,
-            libc::SOL_TCP,
+            libc::IPPROTO_TCP,
             libc::TCP_INFO,
             &mut info as *mut _ as *mut libc::c_void,
             &mut len,
@@ -184,6 +260,15 @@ pub fn run_rfc6349_suite(config: &Rfc6349Config) -> Rfc6349Report {
     };
 
     let _ = stream.set_nodelay(true);
+    let mtu_metric = match measure_interface_mtu(&target_addr) {
+        Some(m) => GatedMetric::available(m),
+        None => GatedMetric::withheld("interface MTU could not be determined"),
+    };
+    let mss_metric = match read_tcp_maxseg(&stream) {
+        Some(m) => GatedMetric::available(m),
+        None => GatedMetric::withheld("TCP_MAXSEG socket option unavailable"),
+    };
+
     let dur_secs = config.duration_secs.unwrap_or(2);
     let mut header = [0u8; 12];
     header[0..8].copy_from_slice(b"RFC6349\0");
@@ -222,6 +307,9 @@ pub fn run_rfc6349_suite(config: &Rfc6349Config) -> Rfc6349Report {
     });
 
     let chunk = vec![0xA5u8; 32768];
+    #[cfg(target_os = "linux")]
+    let retrans_before = get_linux_tcp_retrans(&stream).ok();
+
     let start_transfer = Instant::now();
     let max_dur = Duration::from_secs(dur_secs);
     let max_bytes = config.max_bytes.unwrap_or(u64::MAX);
@@ -249,6 +337,8 @@ pub fn run_rfc6349_suite(config: &Rfc6349Config) -> Rfc6349Report {
         }
     }
     let actual_transfer_time = start_transfer.elapsed().as_secs_f64();
+    #[cfg(target_os = "linux")]
+    let retrans_after = get_linux_tcp_retrans(&stream).ok();
 
     let rem_elapsed = last_interval_time.elapsed().as_secs_f64();
     if rem_elapsed >= 0.001 && total_sent > last_interval_bytes {
@@ -265,17 +355,8 @@ pub fn run_rfc6349_suite(config: &Rfc6349Config) -> Rfc6349Report {
     // Stop probe sampler and collect measured loaded RTT samples
     probe_stop.store(true, Ordering::Relaxed);
     let mut loaded_rtts = probe_handle.join().unwrap_or_default();
-    if loaded_rtts.is_empty() {
-        let t0 = Instant::now();
-        if let Ok(mut s) = TcpStream::connect_timeout(&target_addr, Duration::from_millis(500)) {
-            let _ = s.set_nodelay(true);
-            if s.write_all(b"PING\n").is_ok() {
-                let mut buf = [0u8; 16];
-                if s.read(&mut buf).is_ok() {
-                    loaded_rtts.push(t0.elapsed().as_secs_f64() * 1000.0);
-                }
-            }
-        }
+    if config.simulate_zero_loaded_samples {
+        loaded_rtts.clear();
     }
 
     let (loaded_rtt_metric, loaded_count, loaded_ci) = if !loaded_rtts.is_empty() {
@@ -297,27 +378,57 @@ pub fn run_rfc6349_suite(config: &Rfc6349Config) -> Rfc6349Report {
 
     // Retransmissions and TCP Efficiency
     // Withheld unless both path RTT and bottleneck exist, and measured on platform providing TCP_INFO (Linux)
+    #[cfg(target_os = "linux")]
+    let (retransmitted_metric, tcp_efficiency_metric, tcp_eff_count, tcp_eff_ci) = match (
+        &bottleneck_metric.value,
+        &baseline_rtt_metric.value,
+        mss_metric.value,
+    ) {
+        (Some(_), Some(_), Some(mss)) => match (retrans_before, retrans_after) {
+            (Some(before), Some(after)) => {
+                let retrans_segs = after.saturating_sub(before);
+                let retrans_bytes = retrans_segs.saturating_mul(mss as u64);
+                let eff = if total_sent > 0 {
+                    ((total_sent.saturating_sub(retrans_bytes)) as f64 / total_sent as f64) * 100.0
+                } else {
+                    100.0
+                };
+                (
+                    GatedMetric::available(retrans_bytes),
+                    GatedMetric::available(eff),
+                    1,
+                    None,
+                )
+            }
+            _ => (
+                GatedMetric::withheld("TCP_INFO retransmissions query failed"),
+                GatedMetric::withheld("TCP_INFO retransmissions query failed"),
+                0,
+                None,
+            ),
+        },
+        (Some(_), Some(_), None) => (
+            GatedMetric::withheld("retransmitted bytes requires measured TCP MSS"),
+            GatedMetric::withheld("TCP efficiency requires measured TCP MSS"),
+            0,
+            None,
+        ),
+        _ => (
+            GatedMetric::withheld("path RTT and bottleneck inputs were not both measured"),
+            GatedMetric::withheld("path RTT and bottleneck inputs were not both measured"),
+            0,
+            None,
+        ),
+    };
+
+    #[cfg(not(target_os = "linux"))]
     let (retransmitted_metric, tcp_efficiency_metric, tcp_eff_count, tcp_eff_ci) = match (&bottleneck_metric.value, &baseline_rtt_metric.value) {
-        (Some(_), Some(_)) => {
-            #[cfg(target_os = "linux")]
-            {
-                (
-                    GatedMetric::withheld("byte retransmit counter requires multiple samples for CI"),
-                    GatedMetric::withheld("byte retransmit counter requires multiple samples for CI"),
-                    0,
-                    None,
-                )
-            }
-            #[cfg(not(target_os = "linux"))]
-            {
-                (
-                    GatedMetric::withheld("TCP_INFO retransmission counter unavailable on this platform (requires Linux)"),
-                    GatedMetric::withheld("TCP_INFO retransmissions unavailable on macOS (requires Linux)"),
-                    0,
-                    None,
-                )
-            }
-        }
+        (Some(_), Some(_)) => (
+            GatedMetric::withheld("TCP_INFO retransmission counter unavailable on this platform (requires Linux)"),
+            GatedMetric::withheld("TCP_INFO retransmissions unavailable on macOS (requires Linux)"),
+            0,
+            None,
+        ),
         _ => (
             GatedMetric::withheld("path RTT and bottleneck inputs were not both measured"),
             GatedMetric::withheld("path RTT and bottleneck inputs were not both measured"),
@@ -327,18 +438,25 @@ pub fn run_rfc6349_suite(config: &Rfc6349Config) -> Rfc6349Report {
     };
 
     // Buffer Delay %: ((loaded_rtt - baseline_rtt) / baseline_rtt) * 100
-    // Withheld unless both path RTT and bottleneck inputs are measured
+    // Withheld unless both path RTT and bottleneck inputs are measured, and loaded RTT was measured during transfer
     let (buffer_delay_metric, buf_count, buf_ci) = match (&baseline_rtt_metric.value, &loaded_rtt_metric.value, &bottleneck_metric.value) {
-        (Some(base), Some(loaded), Some(_)) if *base > 0.0 => {
-            let delay_pct = ((*loaded - *base) / *base) * 100.0;
+        (Some(base), Some(_), Some(_)) if *base > 0.0 && !loaded_rtts.is_empty() => {
             let delay_samples: Vec<f64> = loaded_rtts
                 .iter()
                 .map(|&l| ((l - *base) / *base) * 100.0)
                 .collect();
+            let delay_mean = delay_samples.iter().sum::<f64>() / delay_samples.len() as f64;
             let ci = bootstrap_ci(&delay_samples, StatisticKind::Mean, &BootstrapConfig::default());
-            (GatedMetric::available(delay_pct), delay_samples.len(), ci)
+            (GatedMetric::available(delay_mean), delay_samples.len(), ci)
         }
-        _ => (GatedMetric::withheld("path RTT and bottleneck inputs were not both measured"), 0, None),
+        _ => {
+            let reason = if loaded_rtt_metric.is_withheld() {
+                "loaded RTT was not measured during transfer"
+            } else {
+                "path RTT and bottleneck inputs were not both measured"
+            };
+            (GatedMetric::withheld(reason), 0, None)
+        }
     };
 
     // Ideal Transfer Time and Transfer Time Ratio (TTR)
@@ -385,8 +503,8 @@ pub fn run_rfc6349_suite(config: &Rfc6349Config) -> Rfc6349Report {
         status: "ok".to_string(),
         verdict,
         target: config.target.clone(),
-        mtu_bytes: 1500,
-        mss_bytes: config.mss_bytes.unwrap_or(1460),
+        mtu_bytes: mtu_metric,
+        mss_bytes: mss_metric,
         baseline_rtt_ms: baseline_rtt_metric,
         baseline_samples_count: baseline_count,
         baseline_rtt_ci_ms: baseline_ci,
@@ -423,8 +541,8 @@ fn make_refusal(target: &str, reason: &str) -> Rfc6349Report {
         status: "refused".to_string(),
         verdict: "NoEvidence".to_string(),
         target: target.to_string(),
-        mtu_bytes: 1500,
-        mss_bytes: 1460,
+        mtu_bytes: GatedMetric::withheld(reason),
+        mss_bytes: GatedMetric::withheld(reason),
         baseline_rtt_ms: GatedMetric::withheld(reason),
         baseline_samples_count: 0,
         baseline_rtt_ci_ms: None,
@@ -468,6 +586,7 @@ mod tests {
             max_bytes: Some(1024 * 1024),
             bottleneck_mbps: None, // unmeasured bottleneck
             mss_bytes: Some(1460),
+            simulate_zero_loaded_samples: false,
         };
         let report = run_rfc6349_suite(&config);
         assert_eq!(report.status, "ok");
@@ -486,6 +605,7 @@ mod tests {
             max_bytes: Some(1024 * 1024),
             bottleneck_mbps: Some(100.0), // declared bottleneck
             mss_bytes: Some(1460),
+            simulate_zero_loaded_samples: false,
         };
         let report = run_rfc6349_suite(&config);
         assert_eq!(report.status, "ok");
@@ -506,9 +626,93 @@ mod tests {
             max_bytes: None,
             bottleneck_mbps: None,
             mss_bytes: None,
+            simulate_zero_loaded_samples: false,
         };
         let report = run_rfc6349_suite(&config);
         assert_eq!(report.status, "refused");
         assert_eq!(report.verdict, "NoEvidence");
+    }
+
+    #[test]
+    fn rfc6349_zero_in_transfer_samples_withholds_loaded_rtt_and_buffer_delay() {
+        let config = Rfc6349Config {
+            target: "loopback".to_string(),
+            duration_secs: Some(1),
+            max_bytes: Some(1024 * 1024),
+            bottleneck_mbps: Some(100.0),
+            mss_bytes: Some(1460),
+            simulate_zero_loaded_samples: true,
+        };
+        let report = run_rfc6349_suite(&config);
+        assert_eq!(report.status, "ok");
+        assert!(report.loaded_rtt_ms.is_withheld());
+        assert_eq!(report.loaded_samples_count, 0);
+        assert!(report.loaded_rtt_ci_ms.is_none());
+        assert!(report.buffer_delay_pct.is_withheld());
+        assert_eq!(report.buffer_delay_samples_count, 0);
+        assert!(report.buffer_delay_ci.is_none());
+        assert!(report.loaded_rtt_ms.reason.as_ref().unwrap().contains("loaded RTT"));
+        assert!(report.buffer_delay_pct.reason.as_ref().unwrap().contains("loaded RTT"));
+    }
+
+    #[test]
+    fn rfc6349_buffer_delay_equals_sample_mean_and_lies_inside_ci() {
+        let config = Rfc6349Config {
+            target: "loopback".to_string(),
+            duration_secs: Some(1),
+            max_bytes: Some(1024 * 1024),
+            bottleneck_mbps: Some(100.0),
+            mss_bytes: Some(1460),
+            simulate_zero_loaded_samples: false,
+        };
+        let report = run_rfc6349_suite(&config);
+        assert_eq!(report.status, "ok");
+        if report.buffer_delay_pct.is_available() {
+            let val = report.buffer_delay_pct.value.unwrap();
+            let ci = report.buffer_delay_ci.expect("CI must be present when available");
+            assert!((val - ci.point_estimate).abs() < 1e-9, "buffer delay value must equal CI point estimate");
+            assert!(val >= ci.ci_lower && val <= ci.ci_upper, "buffer delay value must lie within CI bounds [{}, {}], got {}", ci.ci_lower, ci.ci_upper, val);
+        }
+
+        // Test with synthetic samples including negative buffer delay (no clamp)
+        let base_rtt = 10.0;
+        let loaded_samples = vec![8.0, 9.0, 7.5, 8.5]; // Faster than baseline -> negative buffer delay
+        let delay_samples: Vec<f64> = loaded_samples
+            .iter()
+            .map(|&l| ((l - base_rtt) / base_rtt) * 100.0)
+            .collect();
+        let delay_mean = delay_samples.iter().sum::<f64>() / delay_samples.len() as f64;
+        assert!(delay_mean < 0.0, "mean is negative without .max(0.0) clamp");
+        let ci = bootstrap_ci(&delay_samples, StatisticKind::Mean, &BootstrapConfig::default()).unwrap();
+        assert!((delay_mean - ci.point_estimate).abs() < 1e-9);
+        assert!(delay_mean >= ci.ci_lower && delay_mean <= ci.ci_upper);
+    }
+
+    #[test]
+    fn rfc6349_mtu_and_mss_are_measured_or_withheld_no_hardcoded_constants() {
+        let config = Rfc6349Config {
+            target: "loopback".to_string(),
+            duration_secs: Some(1),
+            max_bytes: Some(1024 * 1024),
+            bottleneck_mbps: Some(100.0),
+            mss_bytes: None,
+            simulate_zero_loaded_samples: false,
+        };
+        let report = run_rfc6349_suite(&config);
+        assert_eq!(report.status, "ok");
+        if let Some(mss) = report.mss_bytes.value {
+            assert!(mss > 0);
+        } else {
+            assert!(report.mss_bytes.reason.is_some());
+        }
+        if let Some(mtu) = report.mtu_bytes.value {
+            assert!(mtu > 0);
+        } else {
+            assert!(report.mtu_bytes.reason.is_some());
+        }
+
+        let refusal = make_refusal("loopback", "test refusal");
+        assert!(refusal.mtu_bytes.is_withheld());
+        assert!(refusal.mss_bytes.is_withheld());
     }
 }

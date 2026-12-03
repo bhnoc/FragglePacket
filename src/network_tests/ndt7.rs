@@ -570,24 +570,25 @@ mod tests {
 
     #[test]
     fn ndt7_detects_tls_for_wss_and_https_schemes() {
-        let (tls1, host1, port1) = parse_ndt7_url("wss://ndt.example.com/ndt7");
-        assert!(tls1);
-        assert_eq!(host1, "ndt.example.com");
-        assert_eq!(port1, 443);
+        // Production parser distinguishes TLS (wss, https) from cleartext (ws, http)
+        let (tls_wss, host_wss, port_wss) = parse_ndt7_url("wss://ndt.example.com/ndt7");
+        assert!(tls_wss, "wss scheme must enable TLS");
+        assert_eq!(host_wss, "ndt.example.com");
+        assert_eq!(port_wss, 443);
 
-        let (tls2, host2, port2) = parse_ndt7_url("ws://ndt.example.com:8080/ndt7");
-        assert!(!tls2);
-        assert_eq!(host2, "ndt.example.com");
-        assert_eq!(port2, 8080);
-        
-        let (tls3, host3, port3) = parse_ndt7_url("https://ndt.example.com/ndt7");
-        assert!(tls3);
-        assert_eq!(host3, "ndt.example.com");
-        assert_eq!(port3, 443);
+        let (tls_https, host_https, port_https) = parse_ndt7_url("https://ndt.example.com/ndt7");
+        assert!(tls_https, "https scheme must enable TLS");
+        assert_eq!(host_https, "ndt.example.com");
+        assert_eq!(port_https, 443);
 
-        let (tls4, host4, port4) = parse_ndt7_url("http://ndt.example.com:8080/ndt7");
-        assert!(!tls4);
-        assert_eq!(host4, "ndt.example.com");
-        assert_eq!(port4, 8080);
+        let (tls_ws, host_ws, port_ws) = parse_ndt7_url("ws://ndt.example.com/ndt7");
+        assert!(!tls_ws, "ws scheme must be cleartext (no TLS)");
+        assert_eq!(host_ws, "ndt.example.com");
+        assert_eq!(port_ws, 80);
+
+        let (tls_http, host_http, port_http) = parse_ndt7_url("http://ndt.example.com:8080/ndt7");
+        assert!(!tls_http, "http scheme must be cleartext (no TLS)");
+        assert_eq!(host_http, "ndt.example.com");
+        assert_eq!(port_http, 8080);
     }
 }

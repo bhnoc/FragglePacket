@@ -232,12 +232,13 @@ pub fn run_dscp_sweep(config: &DscpSweepConfig) -> DscpSweepReport {
                 } else {
                     100.0
                 };
-                let mean_lat = if !rtts.is_empty() {
-                    rtts.iter().sum::<f64>() / rtts.len() as f64
+                let lat_m = if !rtts.is_empty() {
+                    let mean_lat = rtts.iter().sum::<f64>() / rtts.len() as f64;
+                    GatedMetric::available(mean_lat)
                 } else {
-                    0.0
+                    GatedMetric::withheld("no replies received for DSCP class")
                 };
-                (GatedMetric::available(loss), GatedMetric::available(mean_lat))
+                (GatedMetric::available(loss), lat_m)
             }
         };
 
@@ -394,5 +395,25 @@ mod tests {
         assert_ne!(echoed_dscp, payload_dscp);
 
         stop.store(true, Ordering::Relaxed);
+    }
+
+    #[test]
+    fn dscp_sweep_latency_withheld_when_no_reply_arrived() {
+        let config = DscpSweepConfig {
+            target: "127.0.0.1:1".to_string(), // Closed port
+            dscp_classes: vec![0],
+            probes_per_class: 2,
+            duration_secs: Some(1),
+            timeout_ms: 10,
+            simulate_no_read_back: false,
+        };
+        let report = run_dscp_sweep(&config);
+        assert_eq!(report.status, "ok");
+        assert_eq!(report.results.len(), 1);
+        let class_eval = &report.results[0];
+        assert_eq!(class_eval.probes_received, 0);
+        assert!(class_eval.latency_mean_ms.is_withheld());
+        assert_ne!(class_eval.latency_mean_ms.value, Some(0.0));
+        assert!(class_eval.latency_mean_ms.reason.is_some());
     }
 }

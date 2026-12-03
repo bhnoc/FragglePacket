@@ -22,9 +22,9 @@ pub struct Rfc6349Args {
     #[arg(long)]
     pub bottleneck_mbps: Option<f64>,
 
-    /// Expected TCP MSS in octets (default 1460).
-    #[arg(long, default_value_t = 1460)]
-    pub mss_bytes: u32,
+    /// Expected TCP MSS in octets.
+    #[arg(long)]
+    pub mss_bytes: Option<u32>,
 
     /// Run as responder service instead of test client.
     #[arg(long)]
@@ -66,7 +66,8 @@ pub fn run(args: &Rfc6349Args) {
         duration_secs: args.duration_secs,
         max_bytes: args.max_bytes,
         bottleneck_mbps: args.bottleneck_mbps,
-        mss_bytes: Some(args.mss_bytes),
+        mss_bytes: args.mss_bytes,
+        simulate_zero_loaded_samples: false,
     };
 
     let report = run_rfc6349_suite(&config);
@@ -89,7 +90,15 @@ pub fn run(args: &Rfc6349Args) {
     }
 
     println!("{}", format!("== RFC 6349 Benchmark: {} ==", report.target).cyan().bold());
-    println!("  MTU / MSS: {} / {} bytes", report.mtu_bytes, report.mss_bytes);
+    let mtu_str = match &report.mtu_bytes.value {
+        Some(v) => format!("{} bytes", v),
+        None => format!("[Withheld: {}]", report.mtu_bytes.reason.as_deref().unwrap_or("")),
+    };
+    let mss_str = match &report.mss_bytes.value {
+        Some(v) => format!("{} bytes", v),
+        None => format!("[Withheld: {}]", report.mss_bytes.reason.as_deref().unwrap_or("")),
+    };
+    println!("  MTU / MSS: {} / {}", mtu_str, mss_str);
 
     let baseline = match &report.baseline_rtt_ms.value {
         Some(v) => format!("{:.2} ms", v),
