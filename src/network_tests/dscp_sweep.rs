@@ -140,7 +140,12 @@ pub fn run_dscp_sweep(config: &DscpSweepConfig) -> DscpSweepReport {
         };
 
         let tos = (dscp as u32) << 2;
-        let _ = sock2.set_tos(tos);
+        if let Err(e) = sock2.set_tos(tos) {
+            if let Some(stop) = _responder_stop {
+                stop.store(true, Ordering::Relaxed);
+            }
+            return make_refusal(&config.target, &format!("failed to set IP_TOS {}: {}", tos, e));
+        }
         let _ = sock2.set_read_timeout(Some(Duration::from_millis(config.timeout_ms.max(50))));
         let any_addr: SocketAddr = "0.0.0.0:0".parse().unwrap();
         if sock2.bind(&any_addr.into()).is_err() {
@@ -180,7 +185,7 @@ pub fn run_dscp_sweep(config: &DscpSweepConfig) -> DscpSweepReport {
                     let rtt = t0.elapsed().as_secs_f64() * 1000.0;
                     rtts.push(rtt);
 
-                    let read_back_dscp = if config.simulate_no_read_back {
+                    let read_back_dscp = if config.simulate_no_read_back || resp_buf[8] == 0xFF {
                         None
                     } else {
                         Some(resp_buf[8])
@@ -352,5 +357,42 @@ mod tests {
         let report = run_dscp_sweep(&config);
         assert_eq!(report.status, "refused");
         assert_eq!(report.verdict, "NoEvidence");
+    }
+
+    #[test]
+    fn dscp_sweep_probe_payload_differs_from_ip_tos_follows_header() {
+        let (udp_addr, _, stop) = spawn_loopback_responder();
+
+        // Create socket with IP_TOS set to EF (dscp 46 => tos 184)
+        let sock2 = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP)).unwrap();
+        let ip_dscp: u8 = 46;
+        let tos = (ip_dscp as u32) << 2;
+        sock2.set_tos(tos).expect("set_tos must succeed");
+        sock2.set_read_timeout(Some(Duration::from_millis(1000))).unwrap();
+        let any_addr: SocketAddr = "0.0.0.0:0".parse().unwrap();
+        sock2.bind(&any_addr.into()).unwrap();
+        let socket: UdpSocket = sock2.into();
+
+        // Put a DIFFERENT DSCP value in payload byte 8 (e.g. 10 instead of 46)
+        let payload_dscp: u8 = 10;
+        let mut pkt = [0u8; 32];
+        pkt[0..8].copy_from_slice(b"DSCP\0\0\0\0");
+        pkt[8] = payload_dscp; // deliberately differs from IP TOS header
+        pkt[9..13].copy_from_slice(&1u32.to_be_bytes());
+        pkt[13..21].copy_from_slice(&current_time_ns().to_be_bytes());
+
+        socket.send_to(&pkt, udp_addr).unwrap();
+
+        let mut resp_buf = [0u8; 512];
+        let (len, _) = socket.recv_from(&mut resp_buf).unwrap();
+        assert!(len >= 21);
+        assert_eq!(&resp_buf[0..8], b"DSCPR\0\0\0");
+
+        let echoed_dscp = resp_buf[8];
+        // Proves responder read the header IP TOS (46), not the payload byte (10)
+        assert_eq!(echoed_dscp, ip_dscp);
+        assert_ne!(echoed_dscp, payload_dscp);
+
+        stop.store(true, Ordering::Relaxed);
     }
 }

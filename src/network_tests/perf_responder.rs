@@ -15,6 +15,7 @@
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream, UdpSocket};
+use std::os::unix::io::AsRawFd;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
@@ -23,6 +24,97 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use crate::network_tests::crypto_min::sha1;
 
 pub const DEFAULT_PERF_RESPONDER_PORT: u16 = 19860;
+
+#[cfg(unix)]
+pub fn enable_recv_tos(fd: std::os::unix::io::RawFd) -> std::io::Result<()> {
+    let optval: libc::c_int = 1;
+    let ret = unsafe {
+        libc::setsockopt(
+            fd,
+            libc::IPPROTO_IP,
+            libc::IP_RECVTOS,
+            &optval as *const _ as *const libc::c_void,
+            std::mem::size_of_val(&optval) as libc::socklen_t,
+        )
+    };
+    if ret == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
+#[cfg(unix)]
+fn sockaddr_to_socket_addr(
+    storage: &libc::sockaddr_storage,
+    _len: libc::socklen_t,
+) -> std::io::Result<SocketAddr> {
+    match storage.ss_family as libc::c_int {
+        libc::AF_INET => {
+            let sin = unsafe { *(storage as *const _ as *const libc::sockaddr_in) };
+            let ip = std::net::Ipv4Addr::from(sin.sin_addr.s_addr.to_ne_bytes());
+            let port = u16::from_be(sin.sin_port);
+            Ok(SocketAddr::V4(std::net::SocketAddrV4::new(ip, port)))
+        }
+        libc::AF_INET6 => {
+            let sin6 = unsafe { *(storage as *const _ as *const libc::sockaddr_in6) };
+            let ip = std::net::Ipv6Addr::from(sin6.sin6_addr.s6_addr);
+            let port = u16::from_be(sin6.sin6_port);
+            Ok(SocketAddr::V6(std::net::SocketAddrV6::new(ip, port, sin6.sin6_flowinfo, sin6.sin6_scope_id)))
+        }
+        _ => Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "unsupported socket address family",
+        )),
+    }
+}
+
+#[cfg(unix)]
+pub fn recv_udp_with_tos(
+    fd: std::os::unix::io::RawFd,
+    buf: &mut [u8],
+) -> std::io::Result<(usize, SocketAddr, Option<u8>)> {
+    let mut iov = libc::iovec {
+        iov_base: buf.as_mut_ptr() as *mut libc::c_void,
+        iov_len: buf.len(),
+    };
+    let mut control_buf = [0u8; 512];
+    let mut src_storage: libc::sockaddr_storage = unsafe { std::mem::zeroed() };
+    let mut msg: libc::msghdr = unsafe { std::mem::zeroed() };
+    msg.msg_name = &mut src_storage as *mut _ as *mut libc::c_void;
+    msg.msg_namelen = std::mem::size_of_val(&src_storage) as libc::socklen_t;
+    msg.msg_iov = &mut iov;
+    msg.msg_iovlen = 1;
+    msg.msg_control = control_buf.as_mut_ptr() as *mut libc::c_void;
+    msg.msg_controllen = control_buf.len() as _;
+
+    let n = unsafe { libc::recvmsg(fd, &mut msg, 0) };
+    if n < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+
+    let src_addr = sockaddr_to_socket_addr(&src_storage, msg.msg_namelen)?;
+
+    let mut observed_dscp = None;
+    unsafe {
+        let mut cmsg = libc::CMSG_FIRSTHDR(&msg);
+        while !cmsg.is_null() {
+            let hdr = &*cmsg;
+            if hdr.cmsg_level == libc::IPPROTO_IP && (hdr.cmsg_type == libc::IP_RECVTOS || hdr.cmsg_type == libc::IP_TOS) {
+                let data_ptr = libc::CMSG_DATA(cmsg);
+                if !data_ptr.is_null() {
+                    let tos_byte = *(data_ptr as *const u8);
+                    observed_dscp = Some(tos_byte >> 2);
+                    break;
+                }
+            }
+            cmsg = libc::CMSG_NXTHDR(&msg, cmsg);
+        }
+    }
+
+    Ok((n as usize, src_addr, observed_dscp))
+}
+
 
 const B64_CHARS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -71,6 +163,7 @@ pub struct PerfResponderReport {
 /// Returns (UDP socket address, TCP socket address, shutdown handle).
 pub fn spawn_loopback_responder() -> (SocketAddr, SocketAddr, Arc<AtomicBool>) {
     let udp = UdpSocket::bind("127.0.0.1:0").expect("bind ephemeral UDP responder socket");
+    let _ = enable_recv_tos(udp.as_raw_fd());
     let tcp = TcpListener::bind("127.0.0.1:0").expect("bind ephemeral TCP responder socket");
     let udp_addr = udp.local_addr().expect("udp local_addr");
     let tcp_addr = tcp.local_addr().expect("tcp local_addr");
@@ -83,12 +176,13 @@ pub fn spawn_loopback_responder() -> (SocketAddr, SocketAddr, Arc<AtomicBool>) {
     let stop_tcp = Arc::clone(&stop);
 
     // UDP worker thread
+    let udp_fd = udp.as_raw_fd();
     thread::spawn(move || {
         let mut buf = [0u8; 65535];
         while !stop_udp.load(Ordering::Relaxed) {
-            match udp.recv_from(&mut buf) {
-                Ok((len, src)) => {
-                    handle_udp_packet(&udp, &buf[..len], src);
+            match recv_udp_with_tos(udp_fd, &mut buf) {
+                Ok((len, src, observed_dscp)) => {
+                    handle_udp_packet(&udp, &buf[..len], src, observed_dscp);
                 }
                 Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {}
                 Err(_) => break,
@@ -127,7 +221,7 @@ fn current_time_ns() -> u64 {
         .as_nanos() as u64
 }
 
-fn handle_udp_packet(socket: &UdpSocket, data: &[u8], src: SocketAddr) {
+fn handle_udp_packet(socket: &UdpSocket, data: &[u8], src: SocketAddr, observed_dscp: Option<u8>) {
     if data.len() < 8 {
         return;
     }
@@ -169,12 +263,14 @@ fn handle_udp_packet(socket: &UdpSocket, data: &[u8], src: SocketAddr) {
 
     // 3. DSCP Sweep Packet: b"DSCP\0\0\0\0" (8 bytes) + dscp_val (1 byte) + seq (4 bytes) + send_ts (8 bytes)
     if data.starts_with(b"DSCP\0\0\0\0") && data.len() >= 21 {
-        let dscp_val = data[8];
+        let _payload_dscp = data[8]; // NEVER echo payload byte as DSCP!
         let seq = u32::from_be_bytes(data[9..13].try_into().unwrap());
         let send_ts = u64::from_be_bytes(data[13..21].try_into().unwrap());
         let mut resp = Vec::with_capacity(data.len() + 8);
         resp.extend_from_slice(b"DSCPR\0\0\0");
-        resp.push(dscp_val); // Receiver confirms read-back DSCP
+        // Observed DSCP read from IP header (or 0xFF if unsupported/failed to read header)
+        let dscp_to_echo = observed_dscp.unwrap_or(0xFF);
+        resp.push(dscp_to_echo);
         resp.extend_from_slice(&seq.to_be_bytes());
         resp.extend_from_slice(&send_ts.to_be_bytes());
         resp.extend_from_slice(&rx_ns.to_be_bytes());
@@ -276,9 +372,10 @@ fn handle_tcp_connection(stream: &mut TcpStream) {
                     bytes_sent += chunk_size as u64;
 
                     // Send measurement text frame (opcode 0x01)
+                    // Honest measurement only: send only honestly measured AppInfo; omit invented TCPInfo (MinRTT/BytesRetrans)
                     let msg = format!(
-                        "{{\"AppInfo\":{{\"NumBytes\":{}}},\"TCPInfo\":{{\"MinRTT\":1000,\"RTT\":2000,\"BytesSent\":{},\"BytesRetrans\":0}}}}",
-                        bytes_sent, bytes_sent
+                        "{{\"AppInfo\":{{\"NumBytes\":{}}}}}",
+                        bytes_sent
                     );
                     if send_ws_frame(stream, 0x01, msg.as_bytes()).is_err() {
                         break;
@@ -524,6 +621,7 @@ pub fn run_perf_responder(config: &PerfResponderConfig) -> PerfResponderReport {
         }
     };
 
+    let _ = enable_recv_tos(udp_socket.as_raw_fd());
     let _ = udp_socket.set_read_timeout(Some(Duration::from_millis(50)));
     let _ = tcp_listener.set_nonblocking(true);
 
@@ -532,6 +630,7 @@ pub fn run_perf_responder(config: &PerfResponderConfig) -> PerfResponderReport {
     let mut udp_count = 0;
     let mut tcp_count = 0;
     let mut buf = [0u8; 65535];
+    let udp_fd = udp_socket.as_raw_fd();
 
     while start.elapsed() < max_dur {
         if let Some(max_p) = config.max_packets {
@@ -541,9 +640,9 @@ pub fn run_perf_responder(config: &PerfResponderConfig) -> PerfResponderReport {
         }
 
         // UDP poll
-        match udp_socket.recv_from(&mut buf) {
-            Ok((len, src)) => {
-                handle_udp_packet(&udp_socket, &buf[..len], src);
+        match recv_udp_with_tos(udp_fd, &mut buf) {
+            Ok((len, src, observed_dscp)) => {
+                handle_udp_packet(&udp_socket, &buf[..len], src, observed_dscp);
                 udp_count += 1;
             }
             Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {}

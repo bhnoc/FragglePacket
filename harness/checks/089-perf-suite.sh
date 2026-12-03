@@ -110,13 +110,21 @@ check_contains "rfc2544 tests 64 byte frame" '"frame_size": 64' bash -c 'printf 
 check_contains "rfc2544 tests 1518 byte frame" '"frame_size": 1518' bash -c 'printf "%s" "$1"' _ "$rfc2544_out"
 
 rfc6349_unmeasured="$("$BIN" rfc6349 --target loopback --duration-secs 1 --json 2>/dev/null | sed -n '/^[[{]/,$p')"
-check_contains "rfc6349 unmeasured bottleneck withholds BDP" '"bdp_bytes": {' bash -c 'printf "%s" "$1"' _ "$rfc6349_unmeasured"
-check_contains "rfc6349 unmeasured bottleneck withholds buffer delay" '"buffer_delay_pct": {' bash -c 'printf "%s" "$1"' _ "$rfc6349_unmeasured"
-check_contains "rfc6349 unmeasured bottleneck withholds TTR" '"transfer_time_ratio": {' bash -c 'printf "%s" "$1"' _ "$rfc6349_unmeasured"
+check_ok "rfc6349 unmeasured bottleneck withholds BDP with null value and reason" \
+    python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["bdp_bytes"]["value"] is None and d["bdp_bytes"]["reason"] is not None' <<<"$rfc6349_unmeasured"
+check_ok "rfc6349 unmeasured bottleneck withholds buffer delay with null value and reason" \
+    python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["buffer_delay_pct"]["value"] is None and d["buffer_delay_pct"]["reason"] is not None' <<<"$rfc6349_unmeasured"
+check_ok "rfc6349 unmeasured bottleneck withholds TTR with null value and reason" \
+    python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["transfer_time_ratio"]["value"] is None and d["transfer_time_ratio"]["reason"] is not None' <<<"$rfc6349_unmeasured"
+check_ok "rfc6349 unmeasured bottleneck withholds TCP efficiency with null value and reason" \
+    python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["tcp_efficiency_pct"]["value"] is None and d["tcp_efficiency_pct"]["reason"] is not None' <<<"$rfc6349_unmeasured"
 
 rfc6349_measured="$("$BIN" rfc6349 --target loopback --duration-secs 1 --bottleneck-mbps 100 --json 2>/dev/null | sed -n '/^[[{]/,$p')"
-check_contains "rfc6349 measured bottleneck computes BDP" '"value":' bash -c 'printf "%s" "$1"' _ "$rfc6349_measured"
-check_contains "rfc6349 reports TCP efficiency" '"tcp_efficiency_pct": {' bash -c 'printf "%s" "$1"' _ "$rfc6349_measured"
+check_ok "rfc6349 measured bottleneck computes numeric BDP with sample count and CI" \
+    python3 -c 'import json,sys; d=json.load(sys.stdin); assert isinstance(d["bdp_bytes"]["value"], int) and d["bdp_bytes"]["value"] > 0; assert d["bdp_bytes"]["reason"] is None; assert d["bdp_samples_count"] > 0; assert d["bdp_ci_bytes"] is not None' <<<"$rfc6349_measured"
+check_ok "rfc6349 measured bottleneck loaded RTT is real measurement not fixed 1.15 multiplier" \
+    python3 -c 'import json,sys; d=json.load(sys.stdin); base=d["baseline_rtt_ms"]["value"]; loaded=d["loaded_rtt_ms"]["value"]; assert abs(loaded - base * 1.15) > 1e-6; assert d["loaded_samples_count"] > 0; assert d["loaded_rtt_ci_ms"] is not None' <<<"$rfc6349_measured"
+check_contains "rfc6349 reports TCP efficiency field" '"tcp_efficiency_pct": {' bash -c 'printf "%s" "$1"' _ "$rfc6349_measured"
 
 resp_out="$("$BIN" responsiveness --target loopback --duration-secs 1 --max-probes 25 --probe-interval-ms 10 --json 2>/dev/null | sed -n '/^[[{]/,$p')"
 check_contains "responsiveness status ok" '"status": "ok"' bash -c 'printf "%s" "$1"' _ "$resp_out"
@@ -144,6 +152,8 @@ check_contains "dscp-sweep confirms read-back" '"receiver_read_back_confirmed": 
 dscp_withheld_out="$("$BIN" dscp-sweep --target loopback --simulate-no-read-back --probes-per-class 5 --json 2>/dev/null | sed -n '/^[[{]/,$p')"
 check_contains "dscp-sweep without read-back emits NoEvidence" '"verdict": "NoEvidence"' bash -c 'printf "%s" "$1"' _ "$dscp_withheld_out"
 check_contains "dscp-sweep without read-back withholds marking survival" 'marking survival unverified' bash -c 'printf "%s" "$1"' _ "$dscp_withheld_out"
+check_ok "dscp-sweep NoEvidence when header unreadable withholds per-class metrics" \
+    python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["verdict"] == "NoEvidence"; assert not d["receiver_read_back_confirmed"]; assert all(r["loss_pct"]["value"] is None and r["loss_pct"]["reason"] is not None for r in d["results"])' <<<"$dscp_withheld_out"
 
 microburst_out="$("$BIN" microburst --target loopback --burst-sizes 5,10 --trains-per-size 2 --json 2>/dev/null | sed -n '/^[[{]/,$p')"
 check_contains "microburst status ok" '"status": "ok"' bash -c 'printf "%s" "$1"' _ "$microburst_out"
