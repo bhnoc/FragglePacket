@@ -89,10 +89,45 @@ check_ok "venue-run skips commands with missing inputs and records 'missing inpu
 # --- venue-run execution and manifest check ---
 check_venue_run_manifest() {
     local out="$tmp_dir/run_out"
-    "$BIN" venue-run --profile lite --vars TARGET=127.0.0.1,RESOLVER=1.1.1.1 --output-dir "$out" >/dev/null 2>&1 || true
-    [ -f "$out/manifest.json" ] && [ -f "$out/dns_audit.json" ]
+    "$BIN" venue-run --profile lite --vars TARGET=127.0.0.1,RESOLVER=1.1.1.1:53 --output-dir "$out" >/dev/null 2>&1 || true
+    if [ ! -f "$out/manifest.json" ]; then
+        echo "manifest.json missing"
+        return 1
+    fi
+
+    # Assert no step failed or timed out
+    python3 -c '
+import json, sys
+m = json.load(open(sys.argv[1]))
+steps = m.get("steps", [])
+if not steps:
+    sys.exit("no steps in manifest")
+for s in steps:
+    st = s.get("status")
+    if st in ("failed", "timeout"):
+        sys.exit("step " + str(s.get("name")) + " had status " + str(st))
+' "$out/manifest.json" || return 1
+
+    # Assert all manifest steps have valid JSON output files
+    python3 -c '
+import json, os, sys
+out_dir = sys.argv[1]
+m = json.load(open(os.path.join(out_dir, "manifest.json")))
+for s in m.get("steps", []):
+    f = s.get("output_file")
+    if f:
+        path = os.path.join(out_dir, f)
+        if not os.path.isfile(path):
+            sys.exit("output file " + str(f) + " missing")
+        try:
+            json.load(open(path))
+        except Exception as e:
+            sys.exit("output file " + str(f) + " is not valid JSON: " + str(e))
+' "$out" || return 1
+
+    [ -f "$out/dns_audit.json" ]
 }
-check_ok "venue-run writes result JSON files and manifest.json" check_venue_run_manifest
+check_ok "venue-run writes result JSON files and manifest.json with completed steps" check_venue_run_manifest
 
 # --- diagnose-results check ---
 check_diagnose_text() {
@@ -105,12 +140,18 @@ check_ok "diagnose-results correlates results and prints ranked diagnoses with w
 
 check_diagnose_json() {
     local out="$tmp_dir/run_out"
-    local json="$("$BIN" diagnose-results --dir "$out" --json)"
+    local json="$("$BIN" diagnose-results --dir "$out" --json | sed -n '/^[[{]/,$p')"
     echo "$json" | grep -q '"status":' && \
     echo "$json" | grep -q '"ranked_diagnoses":' && \
-    echo "$json" | grep -q '"withheld_rules":'
+    echo "$json" | grep -q '"withheld_rules":' && \
+    python3 -c '
+import json, sys
+data = json.load(sys.stdin)
+if data.get("ranked_diagnoses") != []:
+    sys.exit("expected empty ranked_diagnoses, got: " + str(data.get("ranked_diagnoses")))
+' <<< "$json"
 }
-check_ok "diagnose-results supports --json output" check_diagnose_json
+check_ok "diagnose-results supports --json output and empty ranked_diagnoses on clean lite run" check_diagnose_json
 
 check_diagnose_junit() {
     local out="$tmp_dir/run_out"
