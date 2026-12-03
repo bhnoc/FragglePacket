@@ -110,6 +110,8 @@ fraggle-packet <cmd> --help
 | `wired-edge` | `wired-edge [OPTIONS] --bracket <BRACKET>` | Wired edge/AP-uplink/LLDP/PoE health bundle: read-only ingest, refuses a conclusion without telemetry (GAP-058) |
 | `flap-detect` | `flap-detect [OPTIONS]` | Statistical flap detection and changepoint segmentation (CUSUM and PELT) over metric series |
 | `counter-linux` | `counter-linux [OPTIONS]` | Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts |
+| `ingest` | `ingest [OPTIONS]` | Ingest and validate operator-supplied JSON telemetry and run fault-detection rules |
+| `drift` | `drift [OPTIONS]` | Reconcile intended-state configuration with observed switch telemetry to detect configuration drift |
 
 ## Detailed reference: legacy MTU commands
 

@@ -202,6 +202,10 @@ pub enum Commands {
     FlapDetect(commands::flap_detect::FlapDetectArgs),
     /// Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts
     CounterLinux(commands::counter_linux::CounterLinuxArgs),
+    /// Ingest and validate operator-supplied JSON telemetry and run fault-detection rules
+    Ingest(commands::ingest::IngestArgs),
+    /// Reconcile intended-state configuration with observed switch telemetry to detect configuration drift
+    Drift(commands::drift::DriftArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -296,6 +300,8 @@ pub fn dispatch(args: Args) {
         Some(Commands::ProcessModel(a)) => commands::process_model::run(&a),
         Some(Commands::FlapDetect(a)) => commands::flap_detect::run(&a),
         Some(Commands::CounterLinux(a)) => commands::counter_linux::run(&a),
+        Some(Commands::Ingest(a)) => commands::ingest::run(&a),
+        Some(Commands::Drift(a)) => commands::drift::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

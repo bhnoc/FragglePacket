@@ -1,0 +1,29 @@
+{
+  "schema_version": "fragglepacket-telemetry-v1",
+  "generated_at": "2026-12-03T12:00:00Z",
+  "source_tool": "operator_export",
+  "device_id": "sw-access-01.venue.corp",
+  "device_class": "mac_table",
+  "records": [
+    {
+      "mac_address": "00:aa:bb:cc:dd:ee",
+      "vlan_id": 10,
+      "current_port": "GigabitEthernet1/0/12",
+      "previous_port": "GigabitEthernet1/0/14",
+      "flap_count_last_300s": 18,
+      "aging_time_seconds": 300,
+      "total_table_entries": 16384,
+      "table_capacity": 16384
+    },
+    {
+      "mac_address": "00:aa:bb:cc:dd:01",
+      "vlan_id": 10,
+      "current_port": "GigabitEthernet1/0/1",
+      "previous_port": null,
+      "flap_count_last_300s": 0,
+      "aging_time_seconds": 300,
+      "total_table_entries": 16384,
+      "table_capacity": 16384
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": "fragglepacket-telemetry-v1",
+  "generated_at": "2026-12-03T12:00:00Z",
+  "source_tool": "operator_export",
+  "device_id": "sw-access-01.venue.corp",
+  "device_class": "stp_state",
+  "records": [
+    {
+      "vlan_id": 10,
+      "instance_type": "rapid-pvst",
+      "root_bridge_mac": "00:00:0c:07:ac:01",
+      "root_priority": 4096,
+      "local_bridge_mac": "00:11:22:33:44:00",
+      "root_path_cost": 4,
+      "root_port": "TenGigabitEthernet1/1/1",
+      "topology_change_count": 142,
+      "time_since_last_tcn_seconds": 12
+    }
+  ]
+}

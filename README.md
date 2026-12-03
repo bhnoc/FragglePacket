@@ -229,6 +229,8 @@ description is the authoritative reference.
 | `wired-edge` | Wired edge/AP-uplink/LLDP/PoE health bundle: read-only ingest, refuses a conclusion without telemetry (GAP-058) |
 | `flap-detect` | Statistical flap detection and changepoint segmentation (CUSUM and PELT) over metric series |
 | `counter-linux` | Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts |
+| `ingest` | Ingest and validate operator-supplied JSON telemetry and run fault-detection rules |
+| `drift` | Reconcile intended-state configuration with observed switch telemetry to detect configuration drift |
 
 Shared top-level flags apply to the legacy MTU commands: `--target`, `--min`, `--max`, `--timeout-ms`, `--retries`. Full flag table in [docs/CLI.md](docs/CLI.md).
 

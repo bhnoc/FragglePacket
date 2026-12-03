@@ -353,6 +353,8 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "wired-edge", bucket: Bucket::Infrastructure, required_inputs: &["BRACKET"], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: Some("GAP-058"), summary: "Wired edge/AP-uplink/LLDP/PoE health bundle: read-only ingest, refuses a conclusion without telemetry (GAP-058)" },
     Cmd { name: "flap-detect", bucket: Bucket::Tools, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Statistical flap detection and change-point segmentation (CUSUM and PELT) over metric series" },
     Cmd { name: "counter-linux", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::LinuxForLiveSampling, needs_privilege: false, gaps: Some("GAP-031"), summary: "Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts" },
+    Cmd { name: "ingest", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Ingest and validate operator-supplied JSON telemetry and run fault-detection rules" },
+    Cmd { name: "drift", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Reconcile intended-state configuration with observed switch telemetry to detect configuration drift" },
 ];
 
 /// Commands in one bucket, in declaration order.

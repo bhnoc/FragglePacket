@@ -81,4 +81,6 @@ pub use tcp_options_echo::TcpOptionsEchoTest;
 pub use quic_pmtud::QuicPmtudTest;
 pub use dns_secure::DnsSecureCompareTest;
 pub mod counter_linux;
+pub mod telemetry_ingest;
+pub mod telemetry_drift;
 

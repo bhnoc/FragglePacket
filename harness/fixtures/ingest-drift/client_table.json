@@ -1,0 +1,37 @@
+{
+  "schema_version": "fragglepacket-telemetry-v1",
+  "generated_at": "2026-12-03T12:00:00Z",
+  "source_tool": "operator_export",
+  "device_id": "wlc-core-01.venue.corp",
+  "device_class": "client_table",
+  "records": [
+    {
+      "client_mac": "00:11:22:33:44:55",
+      "ap_id": "AP-STADIUM-GATE4",
+      "ssid": "Venue-Guests",
+      "vlan": 100,
+      "ip_address": "10.100.4.52",
+      "rssi_dbm": -78,
+      "snr_db": 14,
+      "connected_seconds": 1200,
+      "rx_packets": 0,
+      "tx_packets": 412,
+      "auth_state": "associated",
+      "is_ghost_candidate": true
+    },
+    {
+      "client_mac": "00:11:22:33:44:66",
+      "ap_id": "AP-STADIUM-GATE4",
+      "ssid": "Venue-Staff",
+      "vlan": 20,
+      "ip_address": "10.20.1.15",
+      "rssi_dbm": -55,
+      "snr_db": 35,
+      "connected_seconds": 3600,
+      "rx_packets": 12800,
+      "tx_packets": 8400,
+      "auth_state": "associated",
+      "is_ghost_candidate": false
+    }
+  ]
+}
