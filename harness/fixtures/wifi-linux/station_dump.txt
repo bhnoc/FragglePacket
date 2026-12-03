@@ -1,0 +1,26 @@
+Station 02:00:00:00:01:01 (on wlan0)
+	inactive time:	304 ms
+	rx bytes:	18281028
+	rx packets:	24912
+	tx bytes:	4920192
+	tx packets:	12040
+	tx retries:	142
+	tx failed:	3
+	rx drop misc:	0
+	signal:  	-58 dBm
+	signal avg:	-56 dBm
+	tx bitrate:	866.7 Mbit/s 80MHz short GI VHT-MCS 9 VHT-NSS 2
+	rx bitrate:	866.7 Mbit/s 80MHz short GI VHT-MCS 9 VHT-NSS 2
+	expected throughput:	512.4Mbps
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	MFP:		no
+	TDLS peer:	no
+	DTIM period:	2
+	beacon int:	100
+	short preamble:	yes
+	short slot time:	yes
+	connected time:	1234 seconds

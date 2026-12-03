@@ -112,6 +112,9 @@ evidence cannot support, rather than printing a plausible number.
 | Track 8 | `bgp-edge` | Ingest and validate BGP edge routing announcements against RPKI ROAs |
 | Track 8 | `bacnet-audit` | BACnet/IP building automation audit and Who-Is device discovery on UDP 47808 |
 | Track 8 | `pci-segmentation` | PCI-DSS boundary and network segmentation verification from reachability manifest |
+| Track 2 | `wifi-nl80211` | Linux nl80211 station, survey, and scan telemetry inspection |
+| Track 2 | `wifi-airtime` | Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR |
+| Track 2 | `wifi-passive` | Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS |
 
 ## Legacy and utility subcommands
 

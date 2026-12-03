@@ -248,6 +248,12 @@ pub enum Commands {
     BacnetAudit(commands::bacnet_audit::BacnetAuditArgs),
     /// PCI-DSS boundary and network segmentation verification from reachability manifest
     PciSegmentation(commands::pci_segmentation::PciSegmentationArgs),
+    /// Linux nl80211 station, survey, and scan telemetry inspection
+    WifiNl80211(commands::wifi_nl80211::WifiNl80211Args),
+    /// Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR
+    WifiAirtime(commands::wifi_airtime::WifiAirtimeArgs),
+    /// Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS
+    WifiPassive(commands::wifi_passive::WifiPassiveArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -365,6 +371,9 @@ pub fn dispatch(args: Args) {
         Some(Commands::BgpEdge(a)) => commands::bgp_edge::run(&a),
         Some(Commands::BacnetAudit(a)) => commands::bacnet_audit::run(&a),
         Some(Commands::PciSegmentation(a)) => commands::pci_segmentation::run(&a),
+        Some(Commands::WifiNl80211(a)) => commands::wifi_nl80211::run(&a),
+        Some(Commands::WifiAirtime(a)) => commands::wifi_airtime::run(&a),
+        Some(Commands::WifiPassive(a)) => commands::wifi_passive::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

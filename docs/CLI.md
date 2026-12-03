@@ -133,6 +133,9 @@ fraggle-packet <cmd> --help
 | `bgp-edge` | `bgp-edge [OPTIONS]` | Ingest and validate BGP edge routing announcements against RPKI ROAs |
 | `bacnet-audit` | `bacnet-audit [OPTIONS]` | BACnet/IP building automation audit and Who-Is device discovery on UDP 47808 |
 | `pci-segmentation` | `pci-segmentation [OPTIONS]` | PCI-DSS boundary and network segmentation verification from reachability manifest |
+| `wifi-nl80211` | `wifi-nl80211 [OPTIONS]` | Linux nl80211 station, survey, and scan telemetry inspection |
+| `wifi-airtime` | `wifi-airtime [OPTIONS]` | Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR |
+| `wifi-passive` | `wifi-passive [OPTIONS]` | Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS |
 
 ## Detailed reference: legacy MTU commands
 
@@ -389,5 +392,44 @@ Audio/video stream quality: computes RFC 3550 RTP jitter/loss/reorder and SMPTE 
 | `--st2110-pkts-per-frame <ST2110_PKTS_PER_FRAME>` | None | Declared SMPTE ST 2110-21 packets per frame |
 | `--st2110-type <ST2110_TYPE>` | narrow | Declared SMPTE ST 2110-21 sender type |
 | `--json` | false | Output report as JSON |
+
+### wifi-nl80211
+
+Linux nl80211 station, survey, and scan telemetry inspection.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `--interface <INTERFACE>` | wlan0 | Wireless interface to query on Linux |
+| `--station-dump <STATION_DUMP>` | None | Text file containing station dump |
+| `--survey-dump <SURVEY_DUMP>` | None | Text file containing survey dump |
+| `--scan-dump <SCAN_DUMP>` | None | Text file containing scan dump |
+| `--from-fixture <FROM_FIXTURE>` | None | Directory containing station_dump.txt, survey_dump.txt, scan_dump.txt |
+| `--show-ids` | false | Show raw MAC and SSID identifiers instead of salted labels |
+| `--json` | false | Output report as JSON |
+
+### wifi-airtime
+
+Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `--scan-file <SCAN_FILE>` | None | Text file containing scan dump |
+| `--from-fixture <FROM_FIXTURE>` | None | Directory containing scan_dump.txt or scan.txt |
+| `--show-ids` | false | Show raw MAC and SSID identifiers instead of salted labels |
+| `--json` | false | Output report as JSON |
+
+### wifi-passive
+
+Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `--pcap <PCAP>` | None | Monitor mode pcap capture file with radiotap headers |
+| `--interface <INTERFACE>` | None | Live monitor interface (Linux-only, root-only) |
+| `--expected-bssids <EXPECTED_BSSIDS>` | None | Expected legitimate BSSIDs list or file for evil-twin detection |
+| `--duration-secs <DURATION_SECS>` | None | Capture or analysis duration limit in seconds |
+| `--show-ids` | false | Show raw MAC and SSID identifiers instead of salted labels |
+| `--json` | false | Output report as JSON |
+
 
 

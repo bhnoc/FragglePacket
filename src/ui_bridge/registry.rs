@@ -376,6 +376,9 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "bgp-edge", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Ingest and validate BGP edge routing announcements against RPKI ROAs" },
     Cmd { name: "bacnet-audit", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "BACnet/IP building automation audit and Who-Is device discovery on UDP 47808" },
     Cmd { name: "pci-segmentation", bucket: Bucket::SecurityPolicy, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "PCI-DSS boundary and network segmentation verification from reachability manifest" },
+    Cmd { name: "wifi-nl80211", bucket: Bucket::WifiRf, required_inputs: &[], emits_json: true, platform: Platform::LinuxForLiveSampling, needs_privilege: false, gaps: Some("GAP-011"), summary: "Linux nl80211 station, survey, and scan telemetry inspection" },
+    Cmd { name: "wifi-airtime", bucket: Bucket::WifiRf, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR" },
+    Cmd { name: "wifi-passive", bucket: Bucket::WifiRf, required_inputs: &[], emits_json: true, platform: Platform::LinuxForLiveSampling, needs_privilege: false, gaps: None, summary: "Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS" },
 ];
 
 /// Commands in one bucket, in declaration order.

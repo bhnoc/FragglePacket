@@ -252,6 +252,9 @@ description is the authoritative reference.
 | `bgp-edge` | Ingest and validate BGP edge routing announcements against RPKI ROAs |
 | `bacnet-audit` | BACnet/IP building automation audit and Who-Is device discovery on UDP 47808 |
 | `pci-segmentation` | PCI-DSS boundary and network segmentation verification from reachability manifest |
+| `wifi-nl80211` | Linux nl80211 station, survey, and scan telemetry inspection |
+| `wifi-airtime` | Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR |
+| `wifi-passive` | Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS |
 
 Shared top-level flags apply to the legacy MTU commands: `--target`, `--min`, `--max`, `--timeout-ms`, `--retries`. Full flag table in [docs/CLI.md](docs/CLI.md).
 

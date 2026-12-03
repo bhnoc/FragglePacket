@@ -101,4 +101,7 @@ pub mod capport_audit;
 pub mod bgp_edge;
 pub mod bacnet_audit;
 pub mod pci_segmentation;
+pub mod wifi_nl80211;
+pub mod wifi_airtime;
+pub mod wifi_passive;
 
