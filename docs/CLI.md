@@ -136,6 +136,8 @@ fraggle-packet <cmd> --help
 | `wifi-nl80211` | `wifi-nl80211 [OPTIONS]` | Linux nl80211 station, survey, and scan telemetry inspection |
 | `wifi-airtime` | `wifi-airtime [OPTIONS]` | Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR |
 | `wifi-passive` | `wifi-passive [OPTIONS]` | Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS |
+| `diagnose-results` | `diagnose-results [OPTIONS]` | Correlate collected JSON test results against diagnosis rules and emit ranked diagnoses |
+| `venue-run` | `venue-run [OPTIONS] --profile <PROFILE>` | Run a venue profile scenario with explicit authorization gating and manifest recording |
 
 ## Detailed reference: legacy MTU commands
 
@@ -430,6 +432,31 @@ Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS.
 | `--duration-secs <DURATION_SECS>` | None | Capture or analysis duration limit in seconds |
 | `--show-ids` | false | Show raw MAC and SSID identifiers instead of salted labels |
 | `--json` | false | Output report as JSON |
+
+### diagnose-results
+
+Correlate collected JSON test results against diagnosis rules and emit ranked diagnoses.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `-d, --dir <DIR>` | `.` | Directory containing result JSON files to correlate |
+| `-f, --format <FORMAT>` | `text` | Output format (text, json, junit, sarif) |
+| `--json` | false | Emit JSON output directly |
+| `--junit <JUNIT>` | None | Write JUnit XML report to specified file |
+| `--sarif <SARIF>` | None | Write SARIF 2.1.0 report to specified file |
+
+### venue-run
+
+Run a venue profile scenario with explicit authorization gating and manifest recording.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `-p, --profile <PROFILE>` | None | Venue profile name (lite, standard, full, wired-only, wireless-heavy, broadcast, retail) or path |
+| `-a, --authorize <AUTHORIZE>` | None | Explicitly authorized action classes: active-probe, broadcast, disruptive, root |
+| `-v, --vars <VARS>` | None | Variable bindings in KEY=VALUE format |
+| `-o, --output-dir <OUTPUT_DIR>` | `results` | Output directory where result JSON files and manifest.json will be saved |
+| `-T, --timeout-secs <TIMEOUT_SECS>` | `30` | Default timeout per step in seconds |
+| `--json` | false | Output JSON manifest to stdout |
 
 
 

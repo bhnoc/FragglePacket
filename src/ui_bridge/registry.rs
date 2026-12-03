@@ -379,6 +379,8 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "wifi-nl80211", bucket: Bucket::WifiRf, required_inputs: &[], emits_json: true, platform: Platform::LinuxForLiveSampling, needs_privilege: false, gaps: Some("GAP-011"), summary: "Linux nl80211 station, survey, and scan telemetry inspection" },
     Cmd { name: "wifi-airtime", bucket: Bucket::WifiRf, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR" },
     Cmd { name: "wifi-passive", bucket: Bucket::WifiRf, required_inputs: &[], emits_json: true, platform: Platform::LinuxForLiveSampling, needs_privilege: false, gaps: None, summary: "Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS" },
+    Cmd { name: "diagnose-results", bucket: Bucket::Tools, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Correlate collected JSON test results against diagnosis rules and emit ranked diagnoses" },
+    Cmd { name: "venue-run", bucket: Bucket::Tools, required_inputs: &["PROFILE"], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Run a venue profile scenario with explicit authorization gating and manifest recording" },
 ];
 
 /// Commands in one bucket, in declaration order.

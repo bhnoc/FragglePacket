@@ -255,6 +255,8 @@ description is the authoritative reference.
 | `wifi-nl80211` | Linux nl80211 station, survey, and scan telemetry inspection |
 | `wifi-airtime` | Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR |
 | `wifi-passive` | Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS |
+| `diagnose-results` | Correlate collected JSON test results against diagnosis rules and emit ranked diagnoses |
+| `venue-run` | Run a venue profile scenario with explicit authorization gating and manifest recording |
 
 Shared top-level flags apply to the legacy MTU commands: `--target`, `--min`, `--max`, `--timeout-ms`, `--retries`. Full flag table in [docs/CLI.md](docs/CLI.md).
 

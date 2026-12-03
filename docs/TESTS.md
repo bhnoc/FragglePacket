@@ -115,6 +115,8 @@ evidence cannot support, rather than printing a plausible number.
 | Track 2 | `wifi-nl80211` | Linux nl80211 station, survey, and scan telemetry inspection |
 | Track 2 | `wifi-airtime` | Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR |
 | Track 2 | `wifi-passive` | Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS |
+| Track 9 | `diagnose-results` | Correlate collected JSON test results against diagnosis rules and emit ranked diagnoses |
+| Track 9 | `venue-run` | Run a venue profile scenario with explicit authorization gating and manifest recording |
 
 ## Legacy and utility subcommands
 

@@ -109,4 +109,5 @@ pub mod pci_segmentation;
 pub mod wifi_nl80211;
 pub mod wifi_airtime;
 pub mod wifi_passive;
+pub mod profile;
 

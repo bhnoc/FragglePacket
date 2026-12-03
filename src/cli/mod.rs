@@ -254,6 +254,10 @@ pub enum Commands {
     WifiAirtime(commands::wifi_airtime::WifiAirtimeArgs),
     /// Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS
     WifiPassive(commands::wifi_passive::WifiPassiveArgs),
+    /// Correlate collected JSON test results against diagnosis rules and emit ranked diagnoses
+    DiagnoseResults(commands::diagnose_results::DiagnoseResultsArgs),
+    /// Run a venue profile scenario with explicit authorization gating and manifest recording
+    VenueRun(commands::venue_run::VenueRunArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -374,6 +378,8 @@ pub fn dispatch(args: Args) {
         Some(Commands::WifiNl80211(a)) => commands::wifi_nl80211::run(&a),
         Some(Commands::WifiAirtime(a)) => commands::wifi_airtime::run(&a),
         Some(Commands::WifiPassive(a)) => commands::wifi_passive::run(&a),
+        Some(Commands::DiagnoseResults(a)) => commands::diagnose_results::run(&a),
+        Some(Commands::VenueRun(a)) => commands::venue_run::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

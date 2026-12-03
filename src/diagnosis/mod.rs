@@ -4,7 +4,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::network_tests::{HttpsTestResult, HttpsDiagnosis};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+pub mod junit;
+pub mod sarif;
+pub mod venue_rules;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Diagnosis {
     pub issue: DiagnosisIssue,
     pub severity: Severity,
@@ -23,6 +27,19 @@ pub enum DiagnosisIssue {
     PacketLoss,
     PathMtuMismatch,
     BlackholeScore,
+    MissingIgmpQuerier,
+    DuplicateIpProxyArp,
+    RogueRaDhcp,
+    StpTcnStorm,
+    PtpDomainMismatch,
+    EcmpBucketLoss,
+    TlsInterception,
+    DnsBlackHole,
+    QuicBlocked,
+    IdleTcpLifetimeShort,
+    CgnatPortRisk,
+    CounterCrcWithoutFlap,
+    CoordinatedOmissionTail,
 }
 
 #[derive(Debug, Clone, PartialEq, Ord, PartialOrd, Eq, Serialize, Deserialize)]
@@ -34,9 +51,47 @@ pub enum Severity {
     Info,      // Informational
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RuleStatus {
+    Pass,
+    Triggered,
+    Withheld,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RuleEvaluation {
+    pub rule_name: String,
+    pub status: RuleStatus,
+    pub diagnosis: Option<Diagnosis>,
+    pub missing_fields: Vec<String>,
+    pub details: String,
+    pub cited_files: Vec<String>,
+}
+
 pub trait DiagnosisRule {
     fn name(&self) -> &str;
     fn check(&self, evidence: &DiagnosisEvidence) -> Option<Diagnosis>;
+    fn evaluate(&self, evidence: &DiagnosisEvidence) -> RuleEvaluation {
+        if let Some(diag) = self.check(evidence) {
+            RuleEvaluation {
+                rule_name: self.name().to_string(),
+                status: RuleStatus::Triggered,
+                diagnosis: Some(diag),
+                missing_fields: Vec::new(),
+                details: "Rule triggered".to_string(),
+                cited_files: Vec::new(),
+            }
+        } else {
+            RuleEvaluation {
+                rule_name: self.name().to_string(),
+                status: RuleStatus::Pass,
+                diagnosis: None,
+                missing_fields: Vec::new(),
+                details: "No issue detected".to_string(),
+                cited_files: Vec::new(),
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -59,6 +114,25 @@ pub struct DiagnosisEvidence {
     pub ssh_exec_ok: Option<bool>,
     pub printer_fail_sizes: Vec<usize>,
     pub icmp_frag_needed_received: Option<bool>,
+
+    // Venue diagnostics evidence
+    pub igmp_health: Option<crate::network_tests::igmp_health::IgmpHealthVerdict>,
+    pub av_stream: Option<crate::network_tests::av_stream::AvStreamReport>,
+    pub arp_watch: Option<crate::network_tests::arp_watch::ArpWatchVerdict>,
+    pub ipv6_fhs: Option<crate::network_tests::ipv6_fhs::Ipv6FhsVerdict>,
+    pub dhcp_sanity: Option<crate::network_tests::dhcp_sanity::DhcpSanityVerdict>,
+    pub l2_listener: Option<crate::network_tests::l2_listener::L2ListenerVerdict>,
+    pub ptp_health: Option<crate::network_tests::ptp_health::PtpReport>,
+    pub ecmp_trace: Option<crate::network_tests::ecmp_trace::EcmpTraceReport>,
+    pub tls_audit: Option<crate::network_tests::tls_audit::TlsAuditReport>,
+    pub dns_audit: Option<crate::network_tests::dns_audit::DnsAuditReport>,
+    pub quic_audit: Option<crate::network_tests::quic_audit::QuicAuditReport>,
+    pub idle_tcp: Option<crate::network_tests::idle_tcp::IdleTcpReport>,
+    pub cgnat: Option<crate::network_tests::cgnat_detect::CgnatReport>,
+    pub counter_linux: Option<crate::network_tests::counter_linux::LinuxCounterReport>,
+    pub flap_detect_flaps: Option<usize>,
+    pub soak: Option<crate::network_tests::soak::SoakReport>,
+    pub file_sources: std::collections::HashMap<String, String>,
 }
 
 /// MTU Blackhole Detection Rule
@@ -529,7 +603,7 @@ pub struct DiagnosisEngine {
 
 impl DiagnosisEngine {
     pub fn new() -> Self {
-        let rules: Vec<Box<dyn DiagnosisRule>> = vec![
+        let mut rules: Vec<Box<dyn DiagnosisRule>> = vec![
             Box::new(MtuBlackholeRule),
             Box::new(PathMtuMismatchRule),
             Box::new(PortBlockingRule),
@@ -539,6 +613,8 @@ impl DiagnosisEngine {
             Box::new(HighLatencyRule),
             Box::new(BlackholeScoreRule),
         ];
+
+        rules.extend(venue_rules::all_venue_rules());
 
         Self { rules }
     }
@@ -556,6 +632,16 @@ impl DiagnosisEngine {
         diagnoses.sort_by(|a, b| b.severity.cmp(&a.severity));
 
         diagnoses
+    }
+
+    pub fn evaluate_all(&self, evidence: &DiagnosisEvidence) -> Vec<RuleEvaluation> {
+        let mut evaluations = Vec::new();
+
+        for rule in &self.rules {
+            evaluations.push(rule.evaluate(evidence));
+        }
+
+        evaluations
     }
 }
 
