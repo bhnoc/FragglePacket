@@ -72,7 +72,17 @@ check_contains "l2-listener decodes CDP" "cisco-dist-01" bash -c 'printf "%s" "$
 l2_tcn_out="$("$BIN" l2-listener --pcap "$FIXTURES/stp-tcn-storm.pcap" --json)"
 check_contains "l2-listener detects STP TCN storm" "stp_tcn_storm" bash -c 'printf "%s" "$1"' _ "$l2_tcn_out"
 
+# L2 Listener Short Window yields Withheld
+l2_short_out="$("$BIN" l2-listener --pcap "$FIXTURES/arp-short-window.pcap" --json)"
+check_contains "l2-listener with short window yields Withheld" "Withheld" bash -c 'printf "%s" "$1"' _ "$l2_short_out"
+check_contains "l2-listener withheld reason explains window" "Observation window" bash -c 'printf "%s" "$1"' _ "$l2_short_out"
+
 # 5. IPv6 FHS Findings
+# IPv6 Short Window yields Withheld
+ipv6_short_out="$("$BIN" ipv6-fhs --pcap "$FIXTURES/ipv6-ra-clean.pcap" --json)"
+check_contains "ipv6-fhs with short window yields Withheld" "Withheld" bash -c 'printf "%s" "$1"' _ "$ipv6_short_out"
+check_contains "ipv6-fhs withheld reason explains window" "Observation window" bash -c 'printf "%s" "$1"' _ "$ipv6_short_out"
+
 # Rogue RA
 ra_rogue_out="$("$BIN" ipv6-fhs --pcap "$FIXTURES/ipv6-ra-rogue.pcap" --expected-router fe80::200:0:0:1 --json)"
 check_contains "ipv6-fhs detects rogue RA" "rogue_ra_detected" bash -c 'printf "%s" "$1"' _ "$ra_rogue_out"

@@ -24,7 +24,7 @@ pub struct Ipv6FhsArgs {
     pub duration_secs: u64,
 
     /// Minimum observation window in seconds before withholding verdicts
-    #[arg(long, default_value_t = 6.0)]
+    #[arg(long, default_value_t = fraggle_packet::network_tests::ipv6_fhs::MIN_RA_OBSERVATION_WINDOW_SECS)]
     pub min_observation_secs: f64,
 
     /// Expected authorized IPv6 default router address

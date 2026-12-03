@@ -23,7 +23,7 @@ pub struct L2ListenerArgs {
     pub duration_secs: u64,
 
     /// Minimum observation window in seconds before withholding verdicts
-    #[arg(long, default_value_t = 4.0)]
+    #[arg(long, default_value_t = fraggle_packet::network_tests::l2_listener::DEFAULT_MIN_OBSERVATION_WINDOW_SECS)]
     pub min_observation_secs: f64,
 
     /// Show raw MAC addresses without redaction
