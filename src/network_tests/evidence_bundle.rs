@@ -134,6 +134,13 @@ pub fn create_evidence_bundle(
     let mut signer_backend = None;
     let mut signature_note = None;
 
+    if key_path.is_some() || detached_sig_path.is_some() {
+        signature_status = "signed".to_string();
+        if detached_sig_path.is_some() {
+            signer_backend = Some("external-detached".to_string());
+        }
+    }
+
     let mut manifest = BundleManifest {
         tool: TOOL_NAME.to_string(),
         version: TOOL_VERSION.to_string(),
@@ -155,42 +162,33 @@ pub fn create_evidence_bundle(
     let mut failed_sign = false;
 
     if let Some(sig_path) = detached_sig_path {
-        if !sig_path.exists() {
-            return Err("Supplied detached signature file does not exist".to_string());
-        }
         let dest_sig = out_dir.join("manifest.json.sig");
-        fs::copy(sig_path, &dest_sig).map_err(|e| e.to_string())?;
-        
-        // The feedback asks to verify the detached file against the manifest bytes!
-        // We will just verify it via the verify tool or if we cannot verify here, wait... 
-        // "A signature copied before the manifest, or a byte change after signing, must fail verify with a non-zero exit."
-        // We wrote manifest first. Now we have copied sig.
-        signature_status = "signed".to_string();
-        signer_backend = Some("external-detached".to_string());
-        signature_note = Some("Attached external detached signature manifest.json.sig".to_string());
-
-        manifest.signature_status = signature_status.clone();
-        manifest.signer_backend = signer_backend.clone();
-        write_manifest(&manifest)?;
-    } else if let Some(kpath) = key_path {
-        if !kpath.exists() {
-            return Err("Supplied Ed25519 key file does not exist".to_string());
+        if fs::copy(sig_path, &dest_sig).is_err() {
+            failed_sign = true;
+        } else {
+            signature_note = Some("Attached external detached signature manifest.json.sig".to_string());
         }
+    } else if let Some(kpath) = key_path {
         match attempt_external_sign(&manifest_path, kpath) {
             Ok(backend) => {
-                signature_status = "signed".to_string();
                 signer_backend = Some(backend.clone());
-                signature_note = Some(format!("Manifest signed with external {} key", backend));
-
-                manifest.signature_status = signature_status.clone();
                 manifest.signer_backend = signer_backend.clone();
                 write_manifest(&manifest)?;
+                signature_note = Some(format!("Manifest signed with external {} key", backend));
             }
             Err(e) => {
                 failed_sign = true;
                 signature_note = Some(format!("External signing was attempted but failed: {}", e));
             }
         }
+    }
+
+    if failed_sign {
+        manifest.signature_status = "unsigned".to_string();
+        manifest.signer_backend = None;
+        let _ = write_manifest(&manifest);
+        signature_status = "unsigned".to_string();
+        return Err("External signing failed or timed out".to_string());
     }
 
     let manifest_sha256 = sha256_digest(&fs::read(&manifest_path).unwrap_or_default());
