@@ -108,6 +108,7 @@ fraggle-packet <cmd> --help
 | `vpn-matrix` | `vpn-matrix [OPTIONS] --target <TARGET>` | VPN/encapsulation compatibility matrix: credential-free protocol reachability and real effective MTU/MSS measurement (GAP-060) |
 | `wired-control` | `wired-control [OPTIONS]` | Matched wired-versus-Wi-Fi fault-domain control: withholds WLAN attribution when the two paths' public egress identities differ (GAP-030) |
 | `wired-edge` | `wired-edge [OPTIONS] --bracket <BRACKET>` | Wired edge/AP-uplink/LLDP/PoE health bundle: read-only ingest, refuses a conclusion without telemetry (GAP-058) |
+| `flap-detect` | `flap-detect [OPTIONS]` | Statistical flap detection and changepoint segmentation (CUSUM and PELT) over metric series |
 
 ## Detailed reference: legacy MTU commands
 

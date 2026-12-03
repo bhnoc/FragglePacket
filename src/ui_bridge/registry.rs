@@ -343,6 +343,7 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "vpn-matrix", bucket: Bucket::SecurityPolicy, required_inputs: &["TARGET"], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: Some("GAP-060"), summary: "VPN/encapsulation compatibility matrix: credential-free protocol reachability and real effective MTU/MSS measurement (GAP-060)" },
     Cmd { name: "wired-control", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: Some("GAP-030"), summary: "Matched wired-versus-Wi-Fi fault-domain control: withholds WLAN attribution when the two paths' public egress identities differ (GAP-030)" },
     Cmd { name: "wired-edge", bucket: Bucket::Infrastructure, required_inputs: &["BRACKET"], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: Some("GAP-058"), summary: "Wired edge/AP-uplink/LLDP/PoE health bundle: read-only ingest, refuses a conclusion without telemetry (GAP-058)" },
+    Cmd { name: "flap-detect", bucket: Bucket::Tools, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Statistical flap detection and change-point segmentation (CUSUM and PELT) over metric series" },
 ];
 
 /// Commands in one bucket, in declaration order.

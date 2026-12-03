@@ -1,0 +1,6 @@
+# Too few samples: 5 samples, below minimum gate of 20
+14.2
+15.1
+13.9
+14.8
+15.0

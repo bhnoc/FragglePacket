@@ -119,6 +119,7 @@ gap-numbered evidence contracts above.
 | `serve` | Prometheus scrape endpoint (see [METRICS.md](METRICS.md)) |
 | `dsl-demo` | Hexdump a DSL-described packet without touching the wire |
 | `endpoints` | Known public iperf3 endpoints and the ports recorded as failing |
+| `flap-detect` | Statistical flap detection and changepoint segmentation (CUSUM and PELT) over metric series |
 
 ## What this tool deliberately cannot do
 
