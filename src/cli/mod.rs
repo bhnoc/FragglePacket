@@ -222,6 +222,12 @@ pub enum Commands {
     StageLighting(commands::stage_lighting::StageLightingArgs),
     /// Audio/video stream quality: computes RFC 3550 RTP jitter/loss/reorder and SMPTE ST 2110-21 pacing
     AvStream(commands::av_stream::AvStreamArgs),
+    /// ECMP flow-hash path traceroute across source ports with divergence and loss detection
+    EcmpTrace(commands::ecmp_trace::EcmpTraceArgs),
+    /// RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay
+    Stamp(commands::stamp::StampArgs),
+    /// Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker
+    Soak(commands::soak::SoakArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -326,6 +332,9 @@ pub fn dispatch(args: Args) {
         Some(Commands::PtpHealth(a)) => commands::ptp_health::run(&a),
         Some(Commands::StageLighting(a)) => commands::stage_lighting::run(&a),
         Some(Commands::AvStream(a)) => commands::av_stream::run(&a),
+        Some(Commands::EcmpTrace(a)) => commands::ecmp_trace::run(&a),
+        Some(Commands::Stamp(a)) => commands::stamp::run(&a),
+        Some(Commands::Soak(a)) => commands::soak::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

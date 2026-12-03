@@ -120,6 +120,9 @@ fraggle-packet <cmd> --help
 | `ptp-health` | `ptp-health [OPTIONS]` | IEEE 1588 PTPv2 clock health: decodes Announce/Sync/Follow_Up, checks domain alignment and grandmaster stability |
 | `stage-lighting` | `stage-lighting [OPTIONS]` | Stage lighting protocol health: decodes sACN E1.31 and Art-Net universes, sources, priorities, and contention |
 | `av-stream` | `av-stream [OPTIONS]` | Audio/video stream quality: computes RFC 3550 RTP jitter/loss/reorder and SMPTE ST 2110-21 pacing |
+| `ecmp-trace` | `ecmp-trace [OPTIONS]` | ECMP flow-hash path traceroute across source ports with divergence and loss detection |
+| `stamp` | `stamp [OPTIONS]` | RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay |
+| `soak` | `soak [OPTIONS]` | Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker |
 
 ## Detailed reference: legacy MTU commands
 

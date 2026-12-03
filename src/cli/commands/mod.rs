@@ -88,4 +88,7 @@ pub mod igmp_health;
 pub mod ptp_health;
 pub mod stage_lighting;
 pub mod av_stream;
+pub mod ecmp_trace;
+pub mod stamp;
+pub mod soak;
 

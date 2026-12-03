@@ -363,6 +363,9 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "ptp-health", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "IEEE 1588 PTPv2 clock health: decodes Announce/Sync/Follow_Up, checks domain alignment and grandmaster stability" },
     Cmd { name: "stage-lighting", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Stage lighting protocol health: decodes sACN E1.31 and Art-Net universes, sources, priorities, and contention" },
     Cmd { name: "av-stream", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Audio/video stream quality: computes RFC 3550 RTP jitter/loss/reorder and SMPTE ST 2110-21 pacing" },
+    Cmd { name: "ecmp-trace", bucket: Bucket::PathMtu, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "ECMP flow-hash path traceroute across source ports with divergence and loss detection" },
+    Cmd { name: "stamp", bucket: Bucket::PathMtu, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay" },
+    Cmd { name: "soak", bucket: Bucket::Throughput, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker" },
 ];
 
 /// Commands in one bucket, in declaration order.
