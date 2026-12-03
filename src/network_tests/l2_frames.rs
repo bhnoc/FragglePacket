@@ -1,4 +1,3 @@
-use etherparse::{Ethernet2Header, LaxSlicedPacket, LinkSlice, NetSlice, SlicedPacket};
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::time::Duration;
 

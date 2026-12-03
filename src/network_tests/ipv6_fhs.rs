@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::network_tests::l2_frames::{ParsedL2Frame, L2Payload, L4Ipv6Payload};
 
-pub const MIN_RA_OBSERVATION_WINDOW_SECS: f64 = 6.0;
+pub const MIN_RA_OBSERVATION_WINDOW_SECS: f64 = 60.0;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Ipv6FhsStatus {
@@ -65,7 +65,7 @@ pub struct Ipv6FhsVerdict {
     pub withheld_reason: Option<String>,
 }
 
-pub fn analyse(frames: &[ParsedL2Frame], params: &Ipv6FhsParams) -> Ipv6FhsVerdict {
+pub fn analyse(frames: &[ParsedL2Frame], params: &Ipv6FhsParams, live_duration_secs: Option<f64>) -> Ipv6FhsVerdict {
     let mut ra_count = 0;
     let mut max_ts = Duration::ZERO;
     let mut advertised_routers = Vec::new();
@@ -126,11 +126,12 @@ pub fn analyse(frames: &[ParsedL2Frame], params: &Ipv6FhsParams) -> Ipv6FhsVerdi
         }
     }
 
-    let duration_secs = max_ts.as_secs_f64();
+    let max_ts_secs = max_ts.as_secs_f64();
+    let duration_secs = live_duration_secs.unwrap_or(max_ts_secs);
     let mut status = Ipv6FhsStatus::Pass;
     let mut withheld_reason = None;
 
-    if duration_secs < params.min_observation_secs && !frames.is_empty() {
+    if frames.is_empty() || duration_secs < params.min_observation_secs {
         status = Ipv6FhsStatus::Withheld;
         withheld_reason = Some(format!(
             "Observation window ({:.2}s) shorter than required minimum window ({:.2}s); periodic RA observation and SLAAC consistency withheld",

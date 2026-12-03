@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::network_tests::l2_frames::{ParsedL2Frame, L2Payload, StpBpdu, LldpPacket, CdpPacket};
 
 pub const MIN_STP_OBSERVATION_WINDOW_SECS: f64 = 4.0;
-pub const DEFAULT_MIN_OBSERVATION_WINDOW_SECS: f64 = 4.0;
+pub const DEFAULT_MIN_OBSERVATION_WINDOW_SECS: f64 = 30.0;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum L2ListenerStatus {
@@ -68,7 +68,7 @@ pub struct DiscoveredSwitch {
     pub mgmt_addresses: Vec<String>,
 }
 
-pub fn analyse(frames: &[ParsedL2Frame], params: &L2ListenerParams) -> L2ListenerVerdict {
+pub fn analyse(frames: &[ParsedL2Frame], params: &L2ListenerParams, live_duration_secs: Option<f64>) -> L2ListenerVerdict {
     let mut lldp_count = 0;
     let mut cdp_count = 0;
     let mut stp_bpdu_count = 0;
@@ -117,7 +117,8 @@ pub fn analyse(frames: &[ParsedL2Frame], params: &L2ListenerParams) -> L2Listene
         }
     }
 
-    let duration_secs = max_ts.as_secs_f64();
+    let max_ts_secs = max_ts.as_secs_f64();
+    let duration_secs = live_duration_secs.unwrap_or(max_ts_secs);
     let effective_secs = if duration_secs > 0.0 { duration_secs } else { 1.0 };
     let tcn_rate = (stp_tcn_count as f64) / effective_secs;
 
@@ -136,7 +137,7 @@ pub fn analyse(frames: &[ParsedL2Frame], params: &L2ListenerParams) -> L2Listene
     let mut status = L2ListenerStatus::Pass;
     let mut withheld_reason = None;
 
-    if duration_secs < params.min_observation_secs && !frames.is_empty() {
+    if frames.is_empty() || duration_secs < params.min_observation_secs {
         status = L2ListenerStatus::Withheld;
         withheld_reason = Some(format!(
             "Observation window ({:.2}s) shorter than required minimum window ({:.2}s); STP periodic hello/TCN rate and discovery withheld",

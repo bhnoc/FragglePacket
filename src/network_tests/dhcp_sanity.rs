@@ -74,7 +74,7 @@ pub struct DhcpSanityVerdict {
     pub withheld_reason: Option<String>,
 }
 
-pub fn analyse(frames: &[ParsedL2Frame], params: &DhcpSanityParams) -> DhcpSanityVerdict {
+pub fn analyse(frames: &[ParsedL2Frame], params: &DhcpSanityParams, live_duration_secs: Option<f64>) -> DhcpSanityVerdict {
     let mut total_packets = 0;
     let mut max_ts = Duration::ZERO;
     let mut server_map: BTreeMap<Ipv4Addr, ObservedDhcpServer> = BTreeMap::new();
@@ -190,11 +190,12 @@ pub fn analyse(frames: &[ParsedL2Frame], params: &DhcpSanityParams) -> DhcpSanit
         }
     }
 
-    let duration_secs = max_ts.as_secs_f64();
+    let max_ts_secs = max_ts.as_secs_f64();
+    let duration_secs = live_duration_secs.unwrap_or(max_ts_secs);
     let mut status = DhcpSanityStatus::Pass;
     let mut withheld_reason = None;
 
-    if duration_secs < params.min_observation_secs && !frames.is_empty() {
+    if frames.is_empty() || duration_secs < params.min_observation_secs {
         status = DhcpSanityStatus::Withheld;
         withheld_reason = Some(format!(
             "Observation window ({:.2}s) shorter than required minimum window ({:.2}s); DHCP offer/ack detection withheld",

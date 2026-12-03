@@ -65,7 +65,7 @@ pub struct IgmpHealthVerdict {
     pub withheld_reason: Option<String>,
 }
 
-pub fn analyse(frames: &[ParsedL2Frame], params: &IgmpHealthParams) -> IgmpHealthVerdict {
+pub fn analyse(frames: &[ParsedL2Frame], params: &IgmpHealthParams, live_duration_secs: Option<f64>) -> IgmpHealthVerdict {
     let mut query_count = 0;
     let mut report_count = 0;
     let mut max_ts = Duration::ZERO;
@@ -94,7 +94,8 @@ pub fn analyse(frames: &[ParsedL2Frame], params: &IgmpHealthParams) -> IgmpHealt
         }
     }
 
-    let duration_secs = max_ts.as_secs_f64();
+    let max_ts_secs = max_ts.as_secs_f64();
+    let duration_secs = live_duration_secs.unwrap_or(max_ts_secs);
     let query_interval = querier_map.values()
         .filter_map(|(_, _, intv)| *intv)
         .next()

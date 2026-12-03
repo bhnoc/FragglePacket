@@ -61,7 +61,7 @@ pub fn mac_to_string(mac: &[u8; 6]) -> String {
     format!("{:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5])
 }
 
-pub fn analyse(frames: &[ParsedL2Frame], params: &ArpWatchParams) -> ArpWatchVerdict {
+pub fn analyse(frames: &[ParsedL2Frame], params: &ArpWatchParams, live_duration_secs: Option<f64>) -> ArpWatchVerdict {
     let mut arp_count = 0;
     let mut max_ts = Duration::ZERO;
     let mut ip_to_macs_map: BTreeMap<Ipv4Addr, BTreeSet<[u8; 6]>> = BTreeMap::new();
@@ -82,12 +82,9 @@ pub fn analyse(frames: &[ParsedL2Frame], params: &ArpWatchParams) -> ArpWatchVer
         }
     }
 
-    let duration_secs = max_ts.as_secs_f64();
+    let max_ts_secs = max_ts.as_secs_f64();
+    let duration_secs = live_duration_secs.unwrap_or(max_ts_secs);
 
-    if duration_secs < params.min_observation_secs && arp_count > 0 && duration_secs > 0.0 {
-        // Only withhold if there's a duration specified that is shorter than required
-        // But if pcap has multiple frames over short time, we state withheld if requested window wasn't met
-    }
 
     // Check observation window gate
     let mut withheld_reason = None;
@@ -114,6 +111,20 @@ pub fn analyse(frames: &[ParsedL2Frame], params: &ArpWatchParams) -> ArpWatchVer
         }
     }
 
+    // Duplicate MAC check: single MAC claiming more than 1 distinct IP
+    for (mac, ips) in &mac_to_ips_map {
+        if ips.len() > 1 {
+            let ip_list: Vec<String> = ips.iter().map(|ip| ip.to_string()).collect();
+            let mac_str = mac_to_string(mac);
+            findings.push(ArpFinding {
+                rule: "duplicate_mac".to_string(),
+                description: format!("MAC {} claimed multiple distinct IPs ({}).", mac_str, ip_list.join(", ")),
+                ip: None,
+                macs: vec![mac_str],
+            });
+        }
+    }
+
     // Proxy-ARP masking check: single MAC claiming more than 3 distinct IPs
     for (mac, ips) in &mac_to_ips_map {
         if ips.len() >= 3 {
@@ -128,7 +139,7 @@ pub fn analyse(frames: &[ParsedL2Frame], params: &ArpWatchParams) -> ArpWatchVer
         }
     }
 
-    if duration_secs < params.min_observation_secs && !frames.is_empty() {
+    if frames.is_empty() || duration_secs < params.min_observation_secs {
         status = ArpVerdictStatus::Withheld;
         withheld_reason = Some(format!(
             "Observation window ({:.2}s) shorter than required minimum window ({:.2}s); periodic ARP events and collision detection withheld",

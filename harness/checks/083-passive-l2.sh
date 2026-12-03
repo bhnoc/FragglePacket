@@ -55,6 +55,7 @@ check_contains "arp-watch status is AnomalyDetected" "AnomalyDetected" bash -c '
 # Proxy ARP Masking
 arp_proxy_out="$("$BIN" arp-watch --pcap "$FIXTURES/arp-proxy-masking.pcap" --json)"
 check_contains "arp-watch detects proxy ARP masking" "proxy_arp_masking" bash -c 'printf "%s" "$1"' _ "$arp_proxy_out"
+check_contains "arp-watch detects duplicate MAC" "duplicate_mac" bash -c 'printf "%s" "$1"' _ "$arp_proxy_out"
 
 # ARP Short Window yields Withheld, never a clean pass
 arp_short_out="$("$BIN" arp-watch --pcap "$FIXTURES/arp-short-window.pcap" --json)"

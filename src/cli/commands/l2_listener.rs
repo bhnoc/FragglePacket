@@ -134,7 +134,8 @@ pub fn run(args: &L2ListenerArgs) {
         }
     };
 
-    let verdict = analyse(&frames, &params);
+    let live_duration = if args.iface.is_some() { Some(args.duration_secs as f64) } else { None };
+    let verdict = analyse(&frames, &params, live_duration);
 
     if args.json {
         let mut json_val = serde_json::to_value(&verdict).unwrap();
