@@ -301,23 +301,12 @@ pub fn run_rfc6349_suite(config: &Rfc6349Config) -> Rfc6349Report {
         (Some(_), Some(_)) => {
             #[cfg(target_os = "linux")]
             {
-                match get_linux_tcp_retrans(&stream) {
-                    Ok(retrans) => {
-                        let eff = ((total_sent.saturating_sub(retrans)) as f64 / total_sent.max(1) as f64) * 100.0;
-                        (
-                            GatedMetric::available(retrans),
-                            GatedMetric::available(eff),
-                            1,
-                            None,
-                        )
-                    }
-                    Err(e) => (
-                        GatedMetric::withheld(format!("TCP_INFO query failed: {}", e)),
-                        GatedMetric::withheld("TCP_INFO retransmissions query failed"),
-                        0,
-                        None,
-                    ),
-                }
+                (
+                    GatedMetric::withheld("byte retransmit counter requires multiple samples for CI"),
+                    GatedMetric::withheld("byte retransmit counter requires multiple samples for CI"),
+                    0,
+                    None,
+                )
             }
             #[cfg(not(target_os = "linux"))]
             {
@@ -347,7 +336,7 @@ pub fn run_rfc6349_suite(config: &Rfc6349Config) -> Rfc6349Report {
                 .map(|&l| ((l - *base) / *base) * 100.0)
                 .collect();
             let ci = bootstrap_ci(&delay_samples, StatisticKind::Mean, &BootstrapConfig::default());
-            (GatedMetric::available(delay_pct.max(0.0)), delay_samples.len(), ci)
+            (GatedMetric::available(delay_pct), delay_samples.len(), ci)
         }
         _ => (GatedMetric::withheld("path RTT and bottleneck inputs were not both measured"), 0, None),
     };

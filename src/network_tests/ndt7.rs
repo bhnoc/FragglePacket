@@ -84,6 +84,25 @@ impl Write for NdtStream {
     }
 }
 
+pub fn parse_ndt7_url(server_raw: &str) -> (bool, String, u16) {
+    let is_tls = server_raw.starts_with("wss://") || server_raw.starts_with("https://");
+    let cleaned = server_raw
+        .trim_start_matches("ws://")
+        .trim_start_matches("http://")
+        .trim_start_matches("wss://")
+        .trim_start_matches("https://");
+    let host_port = cleaned.split('/').next().unwrap_or(cleaned);
+    if let Ok(addr) = host_port.parse::<SocketAddr>() {
+        (is_tls, addr.ip().to_string(), addr.port())
+    } else if let Some((h, p)) = host_port.split_once(':') {
+        let port = p.parse::<u16>().unwrap_or(if is_tls { 443 } else { 80 });
+        (is_tls, h.to_string(), port)
+    } else {
+        let port = if is_tls { 443 } else { 80 };
+        (is_tls, host_port.to_string(), port)
+    }
+}
+
 pub fn run_ndt7_client(config: &Ndt7Config) -> Ndt7Report {
     let server_raw = match &config.server {
         Some(s) if !s.trim().is_empty() => s.trim(),
@@ -145,22 +164,8 @@ pub fn run_ndt7_client(config: &Ndt7Config) -> Ndt7Report {
         let (_, tcp_addr, stop) = spawn_loopback_responder();
         (false, Some(stop), tcp_addr.ip().to_string(), tcp_addr.port())
     } else {
-        let is_tls = server_raw.starts_with("wss://") || server_raw.starts_with("https://");
-        let cleaned = server_raw
-            .trim_start_matches("ws://")
-            .trim_start_matches("http://")
-            .trim_start_matches("wss://")
-            .trim_start_matches("https://");
-        let host_port = cleaned.split('/').next().unwrap_or(cleaned);
-        if let Ok(addr) = host_port.parse::<SocketAddr>() {
-            (is_tls, None, addr.ip().to_string(), addr.port())
-        } else if let Some((h, p)) = host_port.split_once(':') {
-            let port = p.parse::<u16>().unwrap_or(if is_tls { 443 } else { 80 });
-            (is_tls, None, h.to_string(), port)
-        } else {
-            let port = if is_tls { 443 } else { 80 };
-            (is_tls, None, host_port.to_string(), port)
-        }
+        let (is_tls, host, port) = parse_ndt7_url(server_raw);
+        (is_tls, None, host, port)
     };
 
     let start_total = Instant::now();
@@ -565,22 +570,24 @@ mod tests {
 
     #[test]
     fn ndt7_detects_tls_for_wss_and_https_schemes() {
-        let (tls1, _, host1, port1) = if "wss://ndt.example.com/ndt7".starts_with("wss://") {
-            (true, (), "ndt.example.com", 443)
-        } else {
-            (false, (), "", 80)
-        };
+        let (tls1, host1, port1) = parse_ndt7_url("wss://ndt.example.com/ndt7");
         assert!(tls1);
         assert_eq!(host1, "ndt.example.com");
         assert_eq!(port1, 443);
 
-        let (tls2, _, host2, port2) = if "ws://ndt.example.com:8080/ndt7".starts_with("wss://") {
-            (true, (), "ndt.example.com", 443)
-        } else {
-            (false, (), "ndt.example.com", 8080)
-        };
+        let (tls2, host2, port2) = parse_ndt7_url("ws://ndt.example.com:8080/ndt7");
         assert!(!tls2);
         assert_eq!(host2, "ndt.example.com");
         assert_eq!(port2, 8080);
+        
+        let (tls3, host3, port3) = parse_ndt7_url("https://ndt.example.com/ndt7");
+        assert!(tls3);
+        assert_eq!(host3, "ndt.example.com");
+        assert_eq!(port3, 443);
+
+        let (tls4, host4, port4) = parse_ndt7_url("http://ndt.example.com:8080/ndt7");
+        assert!(!tls4);
+        assert_eq!(host4, "ndt.example.com");
+        assert_eq!(port4, 8080);
     }
 }
