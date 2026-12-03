@@ -112,6 +112,11 @@ fraggle-packet <cmd> --help
 | `counter-linux` | `counter-linux [OPTIONS]` | Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts |
 | `ingest` | `ingest [OPTIONS]` | Ingest and validate operator-supplied JSON telemetry and run fault-detection rules |
 | `drift` | `drift [OPTIONS]` | Reconcile intended-state configuration with observed switch telemetry to detect configuration drift |
+| `arp-watch` | `arp-watch [OPTIONS]` | Passive ARP watcher: detect duplicate IP/MAC conflicts and Proxy-ARP masking |
+| `l2-listener` | `l2-listener [OPTIONS]` | Passive L2 listener: decode LLDP/CDP and audit STP BPDU and TCN rates |
+| `ipv6-fhs` | `ipv6-fhs [OPTIONS]` | Passive IPv6 First-Hop Security: audit Router Advertisements and RDNSS DNS |
+| `dhcp-sanity` | `dhcp-sanity [OPTIONS]` | Passive DHCPv4 sanity checker: audit DHCP offers, Option 121 routes, and rogue servers |
+| `igmp-health` | `igmp-health [OPTIONS]` | Passive IGMP health auditor: verify IGMP querier presence and query intervals |
 
 ## Detailed reference: legacy MTU commands
 

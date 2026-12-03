@@ -355,6 +355,11 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "counter-linux", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::LinuxForLiveSampling, needs_privilege: false, gaps: Some("GAP-031"), summary: "Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts" },
     Cmd { name: "ingest", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Ingest and validate operator-supplied JSON telemetry and run fault-detection rules" },
     Cmd { name: "drift", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Reconcile intended-state configuration with observed switch telemetry to detect configuration drift" },
+    Cmd { name: "arp-watch", bucket: Bucket::SecurityPolicy, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Passive ARP watcher: detect duplicate IP/MAC conflicts and Proxy-ARP masking" },
+    Cmd { name: "l2-listener", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Passive L2 listener: decode LLDP/CDP and audit STP BPDU and TCN rates" },
+    Cmd { name: "ipv6-fhs", bucket: Bucket::SecurityPolicy, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Passive IPv6 First-Hop Security: audit Router Advertisements and RDNSS DNS" },
+    Cmd { name: "dhcp-sanity", bucket: Bucket::DnsAddressing, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Passive DHCPv4 sanity checker: audit DHCP offers, Option 121 routes, and rogue servers" },
+    Cmd { name: "igmp-health", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Passive IGMP health auditor: verify IGMP querier presence and query intervals" },
 ];
 
 /// Commands in one bucket, in declaration order.

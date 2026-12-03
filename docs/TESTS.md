@@ -91,6 +91,11 @@ evidence cannot support, rather than printing a plausible number.
 | GAP-031 | `counter-linux` | Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts |
 | Track 5 | `ingest` | Ingest and validate operator-supplied JSON telemetry of schema fragglepacket-telemetry-v1 and run deterministic fault-detection rules |
 | Track 5 | `drift` | Reconcile intended-state configuration with observed switch telemetry to detect configuration drift |
+| Track 3 | `arp-watch` | Passive ARP watcher: detect duplicate IP/MAC conflicts and Proxy-ARP masking |
+| Track 3 | `l2-listener` | Passive L2 listener: decode LLDP/CDP and audit STP BPDU and TCN rates |
+| Track 3 | `ipv6-fhs` | Passive IPv6 First-Hop Security: audit Router Advertisements and RDNSS DNS |
+| Track 3 | `dhcp-sanity` | Passive DHCPv4 sanity checker: audit DHCP offers, Option 121 routes, and rogue servers |
+| Track 3 | `igmp-health` | Passive IGMP health auditor: verify IGMP querier presence and query intervals |
 
 ## Legacy and utility subcommands
 

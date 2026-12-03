@@ -80,4 +80,9 @@ pub mod flap_detect;
 pub mod counter_linux;
 pub mod ingest;
 pub mod drift;
+pub mod arp_watch;
+pub mod l2_listener;
+pub mod ipv6_fhs;
+pub mod dhcp_sanity;
+pub mod igmp_health;
 
