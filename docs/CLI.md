@@ -109,6 +109,7 @@ fraggle-packet <cmd> --help
 | `wired-control` | `wired-control [OPTIONS]` | Matched wired-versus-Wi-Fi fault-domain control: withholds WLAN attribution when the two paths' public egress identities differ (GAP-030) |
 | `wired-edge` | `wired-edge [OPTIONS] --bracket <BRACKET>` | Wired edge/AP-uplink/LLDP/PoE health bundle: read-only ingest, refuses a conclusion without telemetry (GAP-058) |
 | `flap-detect` | `flap-detect [OPTIONS]` | Statistical flap detection and changepoint segmentation (CUSUM and PELT) over metric series |
+| `counter-linux` | `counter-linux [OPTIONS]` | Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts |
 
 ## Detailed reference: legacy MTU commands
 
@@ -316,3 +317,16 @@ Prints a summary and hexdump of a DSL-described packet without touching the wire
 | `-d, --dst <IPV4>` | 1.1.1.1 | Destination IPv4 |
 | `-p, --port <N>` | 443 | Destination port |
 | `--size <N>` | 32 | Payload bytes, filled with `X` |
+
+### counter-linux
+
+Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `--interface <INTERFACE>` | None | Interface to snapshot (e.g. eth0); also `--iface` |
+| `--interval-secs <INTERVAL_SECS>` | 1 | Sampling interval in seconds for live mode |
+| `--from-fixture <FROM_FIXTURE>` | None | Directory containing fixture before/ and after/ subdirectories |
+| `--assume-isolated` | false | Treat interface as dedicated link |
+| `--json` | false | Output report as JSON |
+

@@ -200,6 +200,8 @@ pub enum Commands {
     ProcessModel(commands::process_model::ProcessModelArgs),
     /// Statistical flap detection and changepoint segmentation (CUSUM and PELT) over metric series
     FlapDetect(commands::flap_detect::FlapDetectArgs),
+    /// Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts
+    CounterLinux(commands::counter_linux::CounterLinuxArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -293,6 +295,7 @@ pub fn dispatch(args: Args) {
         Some(Commands::WiredControl(a)) => commands::wired_control::run(&a),
         Some(Commands::ProcessModel(a)) => commands::process_model::run(&a),
         Some(Commands::FlapDetect(a)) => commands::flap_detect::run(&a),
+        Some(Commands::CounterLinux(a)) => commands::counter_linux::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }
