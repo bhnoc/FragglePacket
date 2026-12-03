@@ -69,6 +69,7 @@ impl Nl80211DataSource for LiveLinuxDataSource {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn run_iw_with_timeout(args: &[&str], timeout: std::time::Duration) -> Result<String, String> {
     use std::process::{Command, Stdio};
     use std::time::Instant;
