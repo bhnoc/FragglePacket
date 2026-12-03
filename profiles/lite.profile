@@ -3,7 +3,7 @@
 
 # step: preflight_check
 command: preflight
-args: --endpoint $TARGET
+args: --endpoint $TARGET --no-defaults --protocol http1 --timeout-ms 250
 timeout: 10
 
 # step: firsthop_check
