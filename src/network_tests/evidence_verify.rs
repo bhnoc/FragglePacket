@@ -361,4 +361,25 @@ mod tests {
 
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn test_verify_invalid_signature() {
+        let dir = get_test_dir("invalid-sig");
+        let file1 = dir.join("res1.json");
+        fs::write(&file1, r#"{"command": "t1", "verdict": "Pass"}"#).unwrap();
+
+        let bundle_dir = dir.join("bundle");
+        create_evidence_bundle(&[file1], &bundle_dir, None, None).unwrap();
+
+        let dummy_pubkey = dir.join("dummy.pub");
+        fs::write(&dummy_pubkey, "dummy key").unwrap();
+
+        // Pass a pubkey to trigger verification
+        let verify_report = verify_evidence_bundle(&bundle_dir, Some(&dummy_pubkey)).unwrap();
+        assert_eq!(verify_report.verdict, "Finding");
+        assert!(verify_report.tamper_detected);
+        assert_eq!(verify_report.signature_status, "invalid");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

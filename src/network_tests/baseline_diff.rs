@@ -189,11 +189,16 @@ fn compare_single_metric(
     let b_raw: Vec<f64> = b_summaries.iter().filter_map(|s| s.metrics.get(metric).copied()).collect();
     let c_raw: Vec<f64> = c_summaries.iter().filter_map(|s| s.metrics.get(metric).copied()).collect();
 
-    let n_b = b_raw.len();
-    let n_c = c_raw.len();
+    // The sample count for gating is the sum of internal sample counts.
+    let n_b: usize = b_summaries.iter()
+        .map(|s| s.sample_counts.get("sample_count").copied().or_else(|| s.metrics.get("sample_count").map(|v| *v as usize)).unwrap_or(1))
+        .sum();
+    let n_c: usize = c_summaries.iter()
+        .map(|s| s.sample_counts.get("sample_count").copied().or_else(|| s.metrics.get("sample_count").map(|v| *v as usize)).unwrap_or(1))
+        .sum();
 
-    if n_b == 0 || n_c == 0 {
-        let reason = if n_b == 0 {
+    if b_raw.is_empty() || c_raw.is_empty() {
+        let reason = if b_raw.is_empty() {
             "Metric absent from baseline run".to_string()
         } else {
             "Metric absent from candidate run".to_string()

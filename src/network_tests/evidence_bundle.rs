@@ -134,11 +134,11 @@ pub fn create_evidence_bundle(
     let mut signer_backend = None;
     let mut signature_note = None;
 
-    if key_path.is_some() || detached_sig_path.is_some() {
+    if key_path.is_some() {
         signature_status = "signed".to_string();
-        if detached_sig_path.is_some() {
-            signer_backend = Some("external-detached".to_string());
-        }
+    } else if detached_sig_path.is_some() {
+        signature_status = "unverified-signature".to_string();
+        signer_backend = Some("external-detached".to_string());
     }
 
     let mut manifest = BundleManifest {
@@ -187,7 +187,6 @@ pub fn create_evidence_bundle(
         manifest.signature_status = "unsigned".to_string();
         manifest.signer_backend = None;
         let _ = write_manifest(&manifest);
-        signature_status = "unsigned".to_string();
         return Err("External signing failed or timed out".to_string());
     }
 
@@ -213,7 +212,7 @@ pub fn create_evidence_bundle(
 
 fn attempt_external_sign(manifest_path: &Path, key_path: &Path) -> Result<String, String> {
     let minisig_out = manifest_path.with_file_name("manifest.json.minisig");
-    let mut child = Command::new("minisign")
+    let child = Command::new("minisign")
         .arg("-s").arg(key_path)
         .arg("-m").arg(manifest_path)
         .arg("-x").arg(&minisig_out)
@@ -231,7 +230,7 @@ fn attempt_external_sign(manifest_path: &Path, key_path: &Path) -> Result<String
     }
 
     let sig_out = manifest_path.with_file_name("manifest.json.sig");
-    let mut child2 = Command::new("ssh-keygen")
+    let child2 = Command::new("ssh-keygen")
         .arg("-Y").arg("sign")
         .arg("-f").arg(key_path)
         .arg("-n").arg("fraggle-packet")
@@ -315,6 +314,31 @@ mod tests {
         assert_eq!(manifest.files.len(), 2);
         assert_eq!(manifest.signature_status, "unsigned");
         assert_eq!(manifest.integrity_notice, INTEGRITY_NOTICE);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_bundle_creation_detached_sig() {
+        let dir = std::env::temp_dir().join(format!("fp-bundle-test-sig-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        let file1 = dir.join("result1.json");
+        fs::write(&file1, r#"{"command": "test1", "verdict": "Pass"}"#).unwrap();
+
+        let sig_file = dir.join("dummy.sig");
+        fs::write(&sig_file, b"dummy signature bytes").unwrap();
+
+        let bundle_dir = dir.join("bundle");
+        let report = create_evidence_bundle(&[file1], &bundle_dir, None, Some(&sig_file)).unwrap();
+
+        assert_eq!(report.signature_status, "unverified-signature");
+        assert!(bundle_dir.join("manifest.json.sig").exists());
+
+        let manifest_content = fs::read_to_string(bundle_dir.join("manifest.json")).unwrap();
+        let manifest: BundleManifest = serde_json::from_str(&manifest_content).unwrap();
+        assert_eq!(manifest.signature_status, "unverified-signature");
 
         let _ = fs::remove_dir_all(&dir);
     }
