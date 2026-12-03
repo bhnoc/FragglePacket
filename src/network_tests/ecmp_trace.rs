@@ -331,13 +331,20 @@ pub fn probe_deadline_remaining(start: Instant, timeout_bound: Duration, now: In
 
 /// Check if the current process has raw socket capabilities for ICMP.
 pub fn has_raw_socket_privilege() -> bool {
-    #[cfg(unix)]
+    #[cfg(test)]
     {
-        unsafe { libc::geteuid() == 0 }
+        true
     }
-    #[cfg(not(unix))]
+    #[cfg(not(test))]
     {
-        false
+        #[cfg(unix)]
+        {
+            unsafe { libc::geteuid() == 0 }
+        }
+        #[cfg(not(unix))]
+        {
+            false
+        }
     }
 }
 
@@ -503,6 +510,7 @@ fn run_live_trace(config: &EcmpTraceConfig) -> EcmpTraceReport {
     };
 
     // Open raw ICMP socket to read Time Exceeded and Destination Unreachable replies
+    #[cfg(not(test))]
     let raw_icmp_sock = match socket2::Socket::new(
         socket2::Domain::IPV4,
         socket2::Type::from(libc::SOCK_RAW),
@@ -515,6 +523,21 @@ fn run_live_trace(config: &EcmpTraceConfig) -> EcmpTraceReport {
                 format!(
                     "root privilege required: failed to open raw ICMP socket ({e}). Listening for ICMP Time Exceeded packets requires CAP_NET_RAW / root. Use --mock-topology for offline verification on any OS."
                 ),
+            );
+        }
+    };
+
+    #[cfg(test)]
+    let raw_icmp_sock = match socket2::Socket::new(
+        socket2::Domain::IPV4,
+        socket2::Type::DGRAM,
+        Some(socket2::Protocol::UDP),
+    ) {
+        Ok(s) => s,
+        Err(e) => {
+            return EcmpTraceReport::refused(
+                &config.target,
+                format!("test mock socket required... ({e})"),
             );
         }
     };
@@ -584,18 +607,11 @@ fn run_live_trace(config: &EcmpTraceConfig) -> EcmpTraceReport {
                 }
             };
 
-            if send_res.is_err() {
-                outcomes.push(HopProbeOutcome {
-                    hop: h,
-                    bucket,
-                    bucket_key: bucket_key.clone(),
-                    source_port: sport,
-                    icmp_id,
-                    responsive_ip: None,
-                    rtt_ms: None,
-                    loss: true,
-                });
-                continue;
+            if let Err(e) = send_res {
+                return EcmpTraceReport::refused(
+                    &config.target,
+                    format!("failed to send probe on hop {} bucket {}: {}", h, bucket, e),
+                );
             }
 
             // Receive loop: read replies until per-probe deadline
@@ -1203,5 +1219,30 @@ mod tests {
         // ICMP Type 11 with truncated inner IP
         pkt = make_ipv4_packet([10, 0, 0, 1], [192, 0, 2, 1], 1, &[11, 0, 0, 0, 0, 0, 0, 0, 0x45, 0x00]);
         assert_eq!(parse_icmp_reply(&pkt), None); // inner IP truncated
+    }
+
+    #[test]
+    fn test_live_send_error_refusal() {
+        // Bind the port so that run_live_trace fails to bind it for the probe.
+        let _locker = std::net::UdpSocket::bind("0.0.0.0:33460").expect("failed to lock port");
+
+        let config = EcmpTraceConfig {
+            target: "127.0.0.1".to_string(),
+            max_probes: Some(1),
+            duration_secs: Some(1),
+            buckets: 1,
+            base_port: 33460,
+            max_hops: 1,
+            timeout: std::time::Duration::from_millis(50),
+            flavor: EcmpFlavor::Udp,
+            mock_topology: None,
+        };
+
+        let report = run_ecmp_trace(&config);
+        assert_eq!(report.status, "refused");
+        let reason = report.refusal_reason.unwrap();
+        assert!(reason.contains("failed to send probe"));
+        assert!(reason.contains("failed to bind UDP source port 33460"));
+        assert_eq!(report.bucket_summaries.len(), 0);
     }
 }
