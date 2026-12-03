@@ -1,0 +1,7 @@
+{
+  "captive": true,
+  "user-portal-url": "https://portal.venue.example/login",
+  "venue-info-url": "https://portal.venue.example/info",
+  "can-extend-session": true,
+  "seconds-remaining": 3600
+}

@@ -95,4 +95,10 @@ pub mod av_stream;
 pub mod ecmp_trace;
 pub mod stamp;
 pub mod soak;
+pub mod idle_tcp;
+pub mod cgnat_detect;
+pub mod capport_audit;
+pub mod bgp_edge;
+pub mod bacnet_audit;
+pub mod pci_segmentation;
 

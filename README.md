@@ -242,6 +242,12 @@ description is the authoritative reference.
 | `ecmp-trace` | ECMP flow-hash path traceroute across source ports with divergence and loss detection |
 | `stamp` | RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay |
 | `soak` | Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker |
+| `idle-tcp` | Idle TCP session lifetime measurement against an operator-named reflector |
+| `cgnat-detect` | Carrier-Grade NAT (RFC 6598) and RFC 1918 chain detection via STUN mapping |
+| `capport-audit` | RFC 8910 DHCP/RA captive portal signalling and RFC 8908 JSON API audit |
+| `bgp-edge` | Ingest and validate BGP edge routing announcements against RPKI ROAs |
+| `bacnet-audit` | BACnet/IP building automation audit and Who-Is device discovery on UDP 47808 |
+| `pci-segmentation` | PCI-DSS boundary and network segmentation verification from reachability manifest |
 
 Shared top-level flags apply to the legacy MTU commands: `--target`, `--min`, `--max`, `--timeout-ms`, `--retries`. Full flag table in [docs/CLI.md](docs/CLI.md).
 

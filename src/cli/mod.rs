@@ -228,6 +228,18 @@ pub enum Commands {
     Stamp(commands::stamp::StampArgs),
     /// Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker
     Soak(commands::soak::SoakArgs),
+    /// Idle TCP session lifetime measurement against an operator-named reflector
+    IdleTcp(commands::idle_tcp::IdleTcpArgs),
+    /// Carrier-Grade NAT (RFC 6598) and RFC 1918 chain detection via STUN mapping
+    CgnatDetect(commands::cgnat_detect::CgnatDetectArgs),
+    /// RFC 8910 DHCP/RA captive portal signalling and RFC 8908 JSON API audit
+    CapportAudit(commands::capport_audit::CapportAuditArgs),
+    /// Ingest and validate BGP edge routing announcements against RPKI ROAs
+    BgpEdge(commands::bgp_edge::BgpEdgeArgs),
+    /// BACnet/IP building automation audit and Who-Is device discovery on UDP 47808
+    BacnetAudit(commands::bacnet_audit::BacnetAuditArgs),
+    /// PCI-DSS boundary and network segmentation verification from reachability manifest
+    PciSegmentation(commands::pci_segmentation::PciSegmentationArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -335,6 +347,12 @@ pub fn dispatch(args: Args) {
         Some(Commands::EcmpTrace(a)) => commands::ecmp_trace::run(&a),
         Some(Commands::Stamp(a)) => commands::stamp::run(&a),
         Some(Commands::Soak(a)) => commands::soak::run(&a),
+        Some(Commands::IdleTcp(a)) => commands::idle_tcp::run(&a),
+        Some(Commands::CgnatDetect(a)) => commands::cgnat_detect::run(&a),
+        Some(Commands::CapportAudit(a)) => commands::capport_audit::run(&a),
+        Some(Commands::BgpEdge(a)) => commands::bgp_edge::run(&a),
+        Some(Commands::BacnetAudit(a)) => commands::bacnet_audit::run(&a),
+        Some(Commands::PciSegmentation(a)) => commands::pci_segmentation::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

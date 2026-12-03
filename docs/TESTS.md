@@ -102,6 +102,12 @@ evidence cannot support, rather than printing a plausible number.
 | Track 1/4 | `ecmp-trace` | ECMP flow-hash path traceroute across source ports with divergence and loss detection |
 | Track 1 | `stamp` | RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay |
 | Track 7 | `soak` | Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker |
+| Track 8 | `idle-tcp` | Idle TCP session lifetime measurement against an operator-named reflector |
+| Track 8 | `cgnat-detect` | Carrier-Grade NAT (RFC 6598) and RFC 1918 chain detection via STUN mapping |
+| Track 8 | `capport-audit` | RFC 8910 DHCP/RA captive portal signalling and RFC 8908 JSON API audit |
+| Track 8 | `bgp-edge` | Ingest and validate BGP edge routing announcements against RPKI ROAs |
+| Track 8 | `bacnet-audit` | BACnet/IP building automation audit and Who-Is device discovery on UDP 47808 |
+| Track 8 | `pci-segmentation` | PCI-DSS boundary and network segmentation verification from reachability manifest |
 
 ## Legacy and utility subcommands
 

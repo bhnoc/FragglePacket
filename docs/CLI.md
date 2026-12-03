@@ -123,6 +123,12 @@ fraggle-packet <cmd> --help
 | `ecmp-trace` | `ecmp-trace [OPTIONS]` | ECMP flow-hash path traceroute across source ports with divergence and loss detection |
 | `stamp` | `stamp [OPTIONS]` | RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay |
 | `soak` | `soak [OPTIONS]` | Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker |
+| `idle-tcp` | `idle-tcp [OPTIONS]` | Idle TCP session lifetime measurement against an operator-named reflector |
+| `cgnat-detect` | `cgnat-detect [OPTIONS]` | Carrier-Grade NAT (RFC 6598) and RFC 1918 chain detection via STUN mapping |
+| `capport-audit` | `capport-audit [OPTIONS]` | RFC 8910 DHCP/RA captive portal signalling and RFC 8908 JSON API audit |
+| `bgp-edge` | `bgp-edge [OPTIONS]` | Ingest and validate BGP edge routing announcements against RPKI ROAs |
+| `bacnet-audit` | `bacnet-audit [OPTIONS]` | BACnet/IP building automation audit and Who-Is device discovery on UDP 47808 |
+| `pci-segmentation` | `pci-segmentation [OPTIONS]` | PCI-DSS boundary and network segmentation verification from reachability manifest |
 
 ## Detailed reference: legacy MTU commands
 

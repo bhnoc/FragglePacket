@@ -1,0 +1,12 @@
+{
+  "segment_name": "pos-payment-vlan",
+  "rules": [
+    {
+      "source_segment": "pos-terminal",
+      "destination": "127.0.0.1",
+      "port": 9,
+      "protocol": "tcp",
+      "expected": "deny"
+    }
+  ]
+}
