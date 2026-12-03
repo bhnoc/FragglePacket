@@ -127,6 +127,9 @@ pub struct HopDivergenceAnalysis {
 /// Complete diagnostic report.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct EcmpTraceReport {
+    /// `NoEvidence` on every refusal. Absent when the trace completed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verdict: Option<String>,
     pub status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub refusal_reason: Option<String>,
@@ -143,6 +146,7 @@ pub struct EcmpTraceReport {
 impl EcmpTraceReport {
     pub fn refused(target: impl Into<String>, reason: impl Into<String>) -> Self {
         Self {
+            verdict: Some("NoEvidence".to_string()),
             status: "refused".to_string(),
             refusal_reason: Some(reason.into()),
             target: target.into(),
@@ -803,6 +807,7 @@ fn synthesize_report(
     }
 
     EcmpTraceReport {
+        verdict: None,
         status: "ok".to_string(),
         refusal_reason: None,
         target: target.to_string(),
@@ -897,7 +902,25 @@ mod tests {
 
         let report = run_ecmp_trace(&config);
         assert_eq!(report.status, "refused");
+        assert_eq!(report.verdict.as_deref(), Some("NoEvidence"));
         assert!(report.refusal_reason.unwrap().contains("bounding required"));
+    }
+
+    #[test]
+    fn test_refusal_json_contains_no_evidence_verdict() {
+        let live = EcmpTraceReport::refused(
+            "1.1.1.1",
+            "root privilege required: listening for ICMP Time Exceeded packets requires CAP_NET_RAW / root. Use --mock-topology for offline verification on any OS.",
+        );
+        let json = serde_json::to_string(&live).expect("serialize refusal");
+        assert!(
+            json.contains("\"verdict\":\"NoEvidence\""),
+            "serialized refusal missing NoEvidence: {json}"
+        );
+        assert!(json.contains("CAP_NET_RAW"));
+        assert!(json.contains("root privilege required"));
+        assert_eq!(live.status, "refused");
+        assert!(live.bucket_summaries.is_empty());
     }
 
     #[test]
@@ -1240,6 +1263,9 @@ mod tests {
 
         let report = run_ecmp_trace(&config);
         assert_eq!(report.status, "refused");
+        assert_eq!(report.verdict.as_deref(), Some("NoEvidence"));
+        let json = serde_json::to_string(&report).expect("serialize send-error refusal");
+        assert!(json.contains("\"verdict\":\"NoEvidence\""));
         let reason = report.refusal_reason.unwrap();
         assert!(reason.contains("failed to send probe"));
         assert!(reason.contains("failed to bind UDP source port 33460"));

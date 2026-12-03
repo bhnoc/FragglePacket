@@ -90,6 +90,7 @@ check_contains "ecmp-trace reports bimodal polarization finding" 'Bimodal ECMP p
 ecmp_live_refusal="$("$BIN" ecmp-trace --target 1.1.1.1 --max-probes 5 --json 2>/dev/null | sed -n '/^[[{]/,$p')"
 check_contains "ecmp-trace unprivileged live trace refuses cleanly" '"status": "refused"' bash -c 'printf "%s" "$1"' _ "$ecmp_live_refusal"
 check_contains "ecmp-trace unprivileged refusal names root/privilege" 'privilege required' bash -c 'printf "%s" "$1"' _ "$ecmp_live_refusal"
+check_contains "ecmp-trace unprivileged live trace emits NoEvidence verdict" '"verdict": "NoEvidence"' bash -c 'printf "%s" "$1"' _ "$ecmp_live_refusal"
 
 # --- 5. STAMP loopback and clock-guard gating ---
 section "085: STAMP loopback and clock-guard gating"
