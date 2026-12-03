@@ -14,7 +14,7 @@ Enumeration matches the clap derive in `main.rs`. Global flags appear on the roo
 
 ## Complete subcommand index
 
-All 79 subcommands, generated from `fraggle-packet --help` and each
+All 94 subcommands, generated from `fraggle-packet --help` and each
 subcommand's own `--help`, so this table cannot drift from the binary. The
 `### ` sections below cover the legacy MTU commands in flag-level detail; the
 GAP-numbered commands carry their full contract in `--help` and in the

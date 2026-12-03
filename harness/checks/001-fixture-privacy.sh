@@ -14,10 +14,12 @@ if command -v tcpdump >/dev/null 2>&1; then
         decoded="$(tcpdump -ner "$cap" 2>/dev/null || true)"
         # Globally-unique (real hardware) MACs: locally-administered addresses
         # have bit 0x02 set in the first octet, so the second hex digit is
-        # 2/3/6/7/a/b/e/f. Anything else came off real silicon.
+        # 2/3/6/7/a/b/e/f. Anything else came off real silicon. The IANA/IEEE protocol
+        # multicast groups (IPv4 multicast 01:00:5e, bridge 01:80:c2, Cisco 01:00:0c) name a
+        # protocol, not a device, so they are allowed.
         if printf '%s' "$decoded" | grep -qoE '\b[0-9a-f][0-9a-f](:[0-9a-f]{2}){5}\b' \
             && printf '%s' "$decoded" | grep -oE '\b[0-9a-f][0-9a-f](:[0-9a-f]{2}){5}\b' \
-               | grep -qvE '^[0-9a-f][2367abef]:'; then
+               | grep -vE '^(01:00:5e|01:80:c2|01:00:0c):' | grep -qvE '^[0-9a-f][2367abef]:'; then
             pcap_leaks="$pcap_leaks $cap(hardware-MAC)"
         fi
     done <<EOF
