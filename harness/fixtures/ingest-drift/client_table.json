@@ -6,7 +6,7 @@
   "device_class": "client_table",
   "records": [
     {
-      "client_mac": "00:11:22:33:44:55",
+      "client_mac": "02:00:00:00:01:05",
       "ap_id": "AP-STADIUM-GATE4",
       "ssid": "Venue-Guests",
       "vlan": 100,
@@ -20,7 +20,7 @@
       "is_ghost_candidate": true
     },
     {
-      "client_mac": "00:11:22:33:44:66",
+      "client_mac": "02:00:00:00:01:06",
       "ap_id": "AP-STADIUM-GATE4",
       "ssid": "Venue-Staff",
       "vlan": 20,

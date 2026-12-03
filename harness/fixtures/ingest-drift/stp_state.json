@@ -8,9 +8,9 @@
     {
       "vlan_id": 10,
       "instance_type": "rapid-pvst",
-      "root_bridge_mac": "00:00:0c:07:ac:01",
+      "root_bridge_mac": "02:00:00:00:01:01",
       "root_priority": 4096,
-      "local_bridge_mac": "00:11:22:33:44:00",
+      "local_bridge_mac": "02:00:00:00:01:04",
       "root_path_cost": 4,
       "root_port": "TenGigabitEthernet1/1/1",
       "topology_change_count": 142,

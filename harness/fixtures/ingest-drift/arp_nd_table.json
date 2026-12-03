@@ -8,23 +8,23 @@
     {
       "ip_address": "10.100.4.1",
       "protocol": "ipv4",
-      "mac_address": "00:00:5e:00:01:01",
+      "mac_address": "02:00:00:00:01:02",
       "interface": "Vlan100",
       "state": "reachable",
       "is_duplicate_ip": false,
       "observed_macs_for_ip": [
-        "00:00:5e:00:01:01"
+        "02:00:00:00:01:02"
       ]
     },
     {
       "ip_address": "fe80::1",
       "protocol": "ipv6",
-      "mac_address": "00:00:5e:00:01:02",
+      "mac_address": "02:00:00:00:01:03",
       "interface": "Vlan100",
       "state": "reachable",
       "is_duplicate_ip": false,
       "observed_macs_for_ip": [
-        "00:00:5e:00:01:02"
+        "02:00:00:00:01:03"
       ]
     }
   ]

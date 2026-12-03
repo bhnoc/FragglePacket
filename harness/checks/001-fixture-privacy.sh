@@ -32,10 +32,12 @@ else
     skip "binary captures carry no real hardware MAC" "tcpdump absent"
 fi
 
-# Text fixtures must not carry a real MAC. 02:00:00:00:00:01 is the placeholder.
+# Text fixtures must not carry a real MAC. 02:00:00:00:00:01 is the placeholder, and
+# 02:00:00:00:01:NN (locally administered, so never a vendor hardware address) gives
+# fixtures that need several distinct hosts a safe range.
 mac_hits="$(grep -rlEI '([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}' "$FIXTURE_DIR" 2>/dev/null \
     | while read -r f; do
-        if grep -oEI '([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}' "$f" | grep -qv '^02:00:00:00:00:01$'; then
+        if grep -oEI '([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}' "$f" | grep -qvE '^02:00:00:00:(00:01|01:[0-9a-fA-F]{2})$'; then
             printf '%s ' "$f"
         fi
       done)"

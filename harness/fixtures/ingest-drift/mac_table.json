@@ -6,7 +6,7 @@
   "device_class": "mac_table",
   "records": [
     {
-      "mac_address": "00:aa:bb:cc:dd:ee",
+      "mac_address": "02:00:00:00:01:08",
       "vlan_id": 10,
       "current_port": "GigabitEthernet1/0/12",
       "previous_port": "GigabitEthernet1/0/14",
@@ -16,7 +16,7 @@
       "table_capacity": 16384
     },
     {
-      "mac_address": "00:aa:bb:cc:dd:01",
+      "mac_address": "02:00:00:00:01:07",
       "vlan_id": 10,
       "current_port": "GigabitEthernet1/0/1",
       "previous_port": null,
