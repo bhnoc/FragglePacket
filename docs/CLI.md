@@ -136,6 +136,11 @@ fraggle-packet <cmd> --help
 | `wifi-nl80211` | `wifi-nl80211 [OPTIONS]` | Linux nl80211 station, survey, and scan telemetry inspection |
 | `wifi-airtime` | `wifi-airtime [OPTIONS]` | Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR |
 | `wifi-passive` | `wifi-passive [OPTIONS]` | Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS |
+| `evidence-bundle` | `evidence-bundle [OPTIONS] [PATHS]...` | Create a tamper-evident evidence bundle with SHA-256 manifest and optional signature |
+| `evidence-verify` | `evidence-verify [OPTIONS] [BUNDLE_PATH]` | Re-hash an evidence bundle and detect tampered, missing, or unmanifested files |
+| `baseline-diff` | `baseline-diff [OPTIONS]` | Compare pre-event baseline vs during-event results per metric with sample gating |
+| `venue-scorecard` | `venue-scorecard [OPTIONS] [FILES_OR_DIR]...` | Compute weighted A-F venue audit scorecard with evidence-withholding coverage rules |
+
 
 ## Detailed reference: legacy MTU commands
 
@@ -430,6 +435,56 @@ Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS.
 | `--duration-secs <DURATION_SECS>` | None | Capture or analysis duration limit in seconds |
 | `--show-ids` | false | Show raw MAC and SSID identifiers instead of salted labels |
 | `--json` | false | Output report as JSON |
+
+### evidence-bundle
+
+Create a tamper-evident evidence bundle with SHA-256 manifest and optional signature.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `-f, --file <FILE>` | None | Result JSON or PCAP capture file to include (can be specified multiple times) |
+| `-o, --out-dir <OUT_DIR>` | `evidence-bundle` | Destination bundle directory |
+| `--key <KEY>` | None | Optional path to Ed25519 private key file for minisign or ssh-keygen signing |
+| `--detached-sig <DETACHED_SIG>` | None | Optional path to external detached signature file to include as manifest.json.sig |
+| `--json` | false | Emit result as JSON |
+
+### evidence-verify
+
+Re-hash an evidence bundle and detect tampered, missing, or unmanifested files.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `-b, --bundle <BUNDLE>` | None | Path to bundle directory or manifest.json to verify |
+| `--pubkey <PUBKEY>` | None | Optional path to public key file for signature verification (minisign or ssh-keygen) |
+| `--json` | false | Emit result as JSON |
+
+### baseline-diff
+
+Compare pre-event baseline vs during-event results per metric with sample gating.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `-b, --baseline <BASELINE>` | None | Baseline result JSON file or directory (pre-event or venue A) |
+| `-c, --candidate <CANDIDATE>` | None | Candidate result JSON file or directory (during-event or venue B) |
+| `--min-samples <MIN_SAMPLES>` | 5 | Minimum sample count required per metric before evaluating differences |
+| `--confidence-level <CONFIDENCE_LEVEL>` | 0.95 | Confidence level for intervals |
+| `--html <HTML>` | None | Write standalone HTML diff report to file (zero external assets) |
+| `--junit <JUNIT>` | None | Write JUnit XML report to file |
+| `--json` | false | Emit result as JSON |
+
+### venue-scorecard
+
+Compute weighted A-F venue audit scorecard with evidence-withholding coverage rules.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `-i, --input <INPUT>` | None | Result JSON file or directory containing result JSON files (can be repeated) |
+| `--weights <WEIGHTS>` | None | Path to custom weights JSON file or JSON string (e.g. '{"Wireless": 20.0}') |
+| `--min-coverage <MIN_COVERAGE>` | 0.70 | Minimum category coverage required to assign an overall grade (0.0 - 1.0) |
+| `--html <HTML>` | None | Write standalone HTML audit report to file (zero external assets) |
+| `--junit <JUNIT>` | None | Write JUnit XML report to file |
+| `--json` | false | Emit result as JSON |
+
 
 
 

@@ -1,0 +1,8 @@
+{
+  "command": "wifi-airtime",
+  "verdict": "Pass",
+  "status": "pass",
+  "beacon_tax_pct": 3.2,
+  "sample_count": 30,
+  "bss_count": 4
+}

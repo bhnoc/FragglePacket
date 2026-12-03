@@ -1,0 +1,14 @@
+{
+  "command": "clock-guard",
+  "verdict": "Pass",
+  "outcome": "WithinTolerance",
+  "node_label": "local",
+  "ntp_server": "127.0.0.1",
+  "offset": {
+    "offset_ms": 25.0,
+    "uncertainty_ms": 0.50
+  },
+  "max_skew_ms": 50.0,
+  "sample_count": 25,
+  "explanation": "clock offset shifted in candidate"
+}

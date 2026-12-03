@@ -115,6 +115,11 @@ evidence cannot support, rather than printing a plausible number.
 | Track 2 | `wifi-nl80211` | Linux nl80211 station, survey, and scan telemetry inspection |
 | Track 2 | `wifi-airtime` | Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR |
 | Track 2 | `wifi-passive` | Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS |
+| Track 9 | `evidence-bundle` | Create a tamper-evident evidence bundle with SHA-256 manifest and optional signature |
+| Track 9 | `evidence-verify` | Re-hash an evidence bundle and detect tampered, missing, or unmanifested files |
+| Track 9 | `baseline-diff` | Compare pre-event baseline vs during-event results per metric with sample gating |
+| Track 9 | `venue-scorecard` | Compute weighted A-F venue audit scorecard with evidence-withholding coverage rules |
+
 
 ## Legacy and utility subcommands
 

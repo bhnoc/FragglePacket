@@ -379,6 +379,10 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "wifi-nl80211", bucket: Bucket::WifiRf, required_inputs: &[], emits_json: true, platform: Platform::LinuxForLiveSampling, needs_privilege: false, gaps: Some("GAP-011"), summary: "Linux nl80211 station, survey, and scan telemetry inspection" },
     Cmd { name: "wifi-airtime", bucket: Bucket::WifiRf, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR" },
     Cmd { name: "wifi-passive", bucket: Bucket::WifiRf, required_inputs: &[], emits_json: true, platform: Platform::LinuxForLiveSampling, needs_privilege: false, gaps: None, summary: "Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS" },
+    Cmd { name: "evidence-bundle", bucket: Bucket::Tools, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Create a tamper-evident evidence bundle with SHA-256 manifest and optional signature" },
+    Cmd { name: "evidence-verify", bucket: Bucket::Tools, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Re-hash an evidence bundle and detect tampered, missing, or unmanifested files" },
+    Cmd { name: "baseline-diff", bucket: Bucket::Tools, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Compare pre-event baseline vs during-event results per metric with sample gating" },
+    Cmd { name: "venue-scorecard", bucket: Bucket::Tools, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: Some("GAP-073"), summary: "Compute weighted A-F venue audit scorecard with evidence-withholding coverage rules" },
 ];
 
 /// Commands in one bucket, in declaration order.

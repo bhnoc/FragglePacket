@@ -1,0 +1,12 @@
+{
+  "command": "tls-audit",
+  "verdict": "Finding",
+  "findings": [
+    "Ossification"
+  ],
+  "reason": "strict TLS 1.3 ClientHello failed and the compatibility ClientHello got a ServerHello",
+  "strict": "Silence",
+  "compatibility": "ServerHello",
+  "sample_count": 10,
+  "applied_timeout_ms": 2000
+}

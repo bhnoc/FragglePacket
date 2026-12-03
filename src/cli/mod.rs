@@ -254,6 +254,14 @@ pub enum Commands {
     WifiAirtime(commands::wifi_airtime::WifiAirtimeArgs),
     /// Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS
     WifiPassive(commands::wifi_passive::WifiPassiveArgs),
+    /// Create a tamper-evident evidence bundle with SHA-256 manifest and optional signature
+    EvidenceBundle(commands::evidence_bundle::EvidenceBundleArgs),
+    /// Re-hash an evidence bundle and detect tampered, missing, or unmanifested files
+    EvidenceVerify(commands::evidence_verify::EvidenceVerifyArgs),
+    /// Compare pre-event baseline vs during-event results per metric with sample gating
+    BaselineDiff(commands::baseline_diff::BaselineDiffArgs),
+    /// Compute weighted A-F venue audit scorecard with evidence-withholding coverage rules
+    VenueScorecard(commands::venue_scorecard::VenueScorecardArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -374,6 +382,10 @@ pub fn dispatch(args: Args) {
         Some(Commands::WifiNl80211(a)) => commands::wifi_nl80211::run(&a),
         Some(Commands::WifiAirtime(a)) => commands::wifi_airtime::run(&a),
         Some(Commands::WifiPassive(a)) => commands::wifi_passive::run(&a),
+        Some(Commands::EvidenceBundle(a)) => commands::evidence_bundle::run(&a),
+        Some(Commands::EvidenceVerify(a)) => commands::evidence_verify::run(&a),
+        Some(Commands::BaselineDiff(a)) => commands::baseline_diff::run(&a),
+        Some(Commands::VenueScorecard(a)) => commands::venue_scorecard::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

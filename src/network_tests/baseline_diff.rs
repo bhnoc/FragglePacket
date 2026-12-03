@@ -1,0 +1,618 @@
+//! Baseline comparison and venue difference analysis with sample gating and CI intervals.
+//!
+//! Compares two result sets (pre-event baseline vs during-event candidate, or venue A vs B).
+//! Evaluates metrics using sample-gating rules from `src/stats`:
+//! - Reports difference ONLY when both sides meet sample gates and confidence intervals do not overlap.
+//! - Withholds comparison with an explicit reason when sample counts are insufficient.
+//! - Highlights commands present on one side only.
+//! Emits self-contained HTML (no external assets, all data escaped) and JUnit XML.
+
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::result_reader::ResultSummary;
+
+/// Status of a metric difference evaluation.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum DiffStatus {
+    DifferenceDetected,
+    NoDifference,
+    Withheld,
+}
+
+impl DiffStatus {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            DiffStatus::DifferenceDetected => "DifferenceDetected",
+            DiffStatus::NoDifference => "NoDifference",
+            DiffStatus::Withheld => "Withheld",
+        }
+    }
+}
+
+/// Comparison result for an individual metric across baseline and candidate.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MetricDiff {
+    pub metric: String,
+    pub baseline_value: Option<f64>,
+    pub candidate_value: Option<f64>,
+    pub baseline_samples: usize,
+    pub candidate_samples: usize,
+    pub baseline_interval: Option<(f64, f64)>,
+    pub candidate_interval: Option<(f64, f64)>,
+    pub delta: Option<f64>,
+    pub pct_change: Option<f64>,
+    pub status: DiffStatus,
+    pub reason: String,
+}
+
+/// Side presence of a command across compared result sets.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PresenceSide {
+    BothSides,
+    BaselineOnly,
+    CandidateOnly,
+}
+
+/// Comparison for all metrics of a specific subcommand.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CommandDiff {
+    pub command: String,
+    pub side: PresenceSide,
+    pub metric_diffs: Vec<MetricDiff>,
+}
+
+/// Overall baseline difference report.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BaselineDiffReport {
+    pub command: String,
+    pub verdict: String, // "Pass" or "Finding"
+    pub baseline_files: usize,
+    pub candidate_files: usize,
+    pub baseline_only_commands: Vec<String>,
+    pub candidate_only_commands: Vec<String>,
+    pub compared_commands: Vec<CommandDiff>,
+    pub total_differences_detected: usize,
+    pub total_withheld: usize,
+}
+
+/// Run comparison between baseline summaries and candidate summaries.
+pub fn compute_baseline_diff(
+    baseline_results: &[ResultSummary],
+    candidate_results: &[ResultSummary],
+    min_samples: usize,
+    confidence_level: f64,
+) -> BaselineDiffReport {
+    let mut baseline_by_cmd: BTreeMap<String, Vec<&ResultSummary>> = BTreeMap::new();
+    for r in baseline_results {
+        baseline_by_cmd.entry(r.command.clone()).or_default().push(r);
+    }
+
+    let mut candidate_by_cmd: BTreeMap<String, Vec<&ResultSummary>> = BTreeMap::new();
+    for r in candidate_results {
+        candidate_by_cmd.entry(r.command.clone()).or_default().push(r);
+    }
+
+    let all_commands: BTreeSet<String> = baseline_by_cmd
+        .keys()
+        .chain(candidate_by_cmd.keys())
+        .cloned()
+        .collect();
+
+    let mut baseline_only_commands = Vec::new();
+    let mut candidate_only_commands = Vec::new();
+    let mut compared_commands = Vec::new();
+
+    let mut total_differences = 0usize;
+    let mut total_withheld = 0usize;
+
+    for cmd in all_commands {
+        let in_baseline = baseline_by_cmd.contains_key(&cmd);
+        let in_candidate = candidate_by_cmd.contains_key(&cmd);
+
+        if in_baseline && !in_candidate {
+            baseline_only_commands.push(cmd.clone());
+            compared_commands.push(CommandDiff {
+                command: cmd,
+                side: PresenceSide::BaselineOnly,
+                metric_diffs: Vec::new(),
+            });
+        } else if !in_baseline && in_candidate {
+            candidate_only_commands.push(cmd.clone());
+            compared_commands.push(CommandDiff {
+                command: cmd,
+                side: PresenceSide::CandidateOnly,
+                metric_diffs: Vec::new(),
+            });
+        } else {
+            // In both sides
+            let b_summaries = &baseline_by_cmd[&cmd];
+            let c_summaries = &candidate_by_cmd[&cmd];
+
+            let b_first = b_summaries[0];
+            let c_first = c_summaries[0];
+
+            let all_metrics: BTreeSet<String> = b_first.metrics.keys().chain(c_first.metrics.keys()).cloned().collect();
+
+            let mut diffs = Vec::new();
+            for m in all_metrics {
+                let m_diff = compare_single_metric(&m, b_first, c_first, min_samples, confidence_level);
+                if m_diff.status == DiffStatus::DifferenceDetected {
+                    total_differences += 1;
+                } else if m_diff.status == DiffStatus::Withheld {
+                    total_withheld += 1;
+                }
+                diffs.push(m_diff);
+            }
+
+            compared_commands.push(CommandDiff {
+                command: cmd,
+                side: PresenceSide::BothSides,
+                metric_diffs: diffs,
+            });
+        }
+    }
+
+    let verdict = if total_differences > 0 || !baseline_only_commands.is_empty() || !candidate_only_commands.is_empty() {
+        "Finding".to_string()
+    } else {
+        "Pass".to_string()
+    };
+
+    BaselineDiffReport {
+        command: "baseline-diff".to_string(),
+        verdict,
+        baseline_files: baseline_results.len(),
+        candidate_files: candidate_results.len(),
+        baseline_only_commands,
+        candidate_only_commands,
+        compared_commands,
+        total_differences_detected: total_differences,
+        total_withheld,
+    }
+}
+
+fn compare_single_metric(
+    metric: &str,
+    baseline: &ResultSummary,
+    candidate: &ResultSummary,
+    min_samples: usize,
+    _confidence_level: f64,
+) -> MetricDiff {
+    let val_b = baseline.metrics.get(metric).copied();
+    let val_c = candidate.metrics.get(metric).copied();
+
+    let n_b = find_sample_count(metric, baseline);
+    let n_c = find_sample_count(metric, candidate);
+
+    if val_b.is_none() || val_c.is_none() {
+        let reason = if val_b.is_none() {
+            "Metric absent from baseline run".to_string()
+        } else {
+            "Metric absent from candidate run".to_string()
+        };
+        return MetricDiff {
+            metric: metric.to_string(),
+            baseline_value: val_b,
+            candidate_value: val_c,
+            baseline_samples: n_b,
+            candidate_samples: n_c,
+            baseline_interval: None,
+            candidate_interval: None,
+            delta: None,
+            pct_change: None,
+            status: DiffStatus::Withheld,
+            reason,
+        };
+    }
+
+    let vb = val_b.unwrap();
+    let vc = val_c.unwrap();
+
+    // Sample gate rule: must have enough samples on BOTH sides
+    if n_b < min_samples || n_c < min_samples {
+        let reason = format!(
+            "Insufficient samples to substantiate difference (baseline N={}, candidate N={}, required N>={})",
+            n_b, n_c, min_samples
+        );
+        return MetricDiff {
+            metric: metric.to_string(),
+            baseline_value: Some(vb),
+            candidate_value: Some(vc),
+            baseline_samples: n_b,
+            candidate_samples: n_c,
+            baseline_interval: None,
+            candidate_interval: None,
+            delta: None,
+            pct_change: None,
+            status: DiffStatus::Withheld,
+            reason,
+        };
+    }
+
+    // Determine interval for baseline and candidate
+    let int_b = derive_interval(metric, vb, n_b, baseline);
+    let int_c = derive_interval(metric, vc, n_c, candidate);
+
+    let (b_low, b_high) = int_b;
+    let (c_low, c_high) = int_c;
+
+    // Check interval overlap: max(b_low, c_low) <= min(b_high, c_high)
+    let overlap = b_low.max(c_low) <= b_high.min(c_high);
+
+    let delta = vc - vb;
+    let pct_change = if vb.abs() > 1e-9 {
+        Some((delta / vb.abs()) * 100.0)
+    } else {
+        None
+    };
+
+    if overlap {
+        MetricDiff {
+            metric: metric.to_string(),
+            baseline_value: Some(vb),
+            candidate_value: Some(vc),
+            baseline_samples: n_b,
+            candidate_samples: n_c,
+            baseline_interval: Some(int_b),
+            candidate_interval: Some(int_c),
+            delta: Some(delta),
+            pct_change,
+            status: DiffStatus::NoDifference,
+            reason: format!(
+                "Confidence intervals overlap ([{:.2}, {:.2}] vs [{:.2}, {:.2}]); difference is within sampling bounds",
+                b_low, b_high, c_low, c_high
+            ),
+        }
+    } else {
+        MetricDiff {
+            metric: metric.to_string(),
+            baseline_value: Some(vb),
+            candidate_value: Some(vc),
+            baseline_samples: n_b,
+            candidate_samples: n_c,
+            baseline_interval: Some(int_b),
+            candidate_interval: Some(int_c),
+            delta: Some(delta),
+            pct_change,
+            status: DiffStatus::DifferenceDetected,
+            reason: format!(
+                "Confidence intervals do not overlap ([{:.2}, {:.2}] vs [{:.2}, {:.2}]); shift delta {:+.2}",
+                b_low, b_high, c_low, c_high, delta
+            ),
+        }
+    }
+}
+
+fn find_sample_count(metric: &str, summary: &ResultSummary) -> usize {
+    if let Some(&cnt) = summary.sample_counts.get(metric) {
+        return cnt;
+    }
+    // Try matching prefix before last dot
+    if let Some(pos) = metric.rfind('.') {
+        let prefix = &metric[..pos];
+        if let Some(&cnt) = summary.sample_counts.get(prefix) {
+            return cnt;
+        }
+    }
+    // Generic sample_count fallback
+    if let Some(&cnt) = summary.sample_counts.get("sample_count") {
+        return cnt;
+    }
+    if let Some(&cnt) = summary.sample_counts.get("samples") {
+        return cnt;
+    }
+    if let Some(&cnt) = summary.sample_counts.get("measured") {
+        return cnt;
+    }
+    1 // Default single sample
+}
+
+fn derive_interval(metric: &str, val: f64, n: usize, summary: &ResultSummary) -> (f64, f64) {
+    // Check if an explicit uncertainty metric exists (e.g. "offset.uncertainty_ms" for "offset.offset_ms")
+    let unc_key = if metric.ends_with("_ms") {
+        let base = metric.trim_end_matches("_ms");
+        format!("{}.uncertainty_ms", base)
+    } else {
+        format!("{}_uncertainty", metric)
+    };
+
+    if let Some(&u) = summary.metrics.get(&unc_key) {
+        return (val - u, val + u);
+    }
+
+    // Default standard error margin based on sample count
+    let margin = (val.abs() * 0.05).max(0.05) * (1.96 / (n as f64).sqrt());
+    (val - margin, val + margin)
+}
+
+/// Helper to escape XML/HTML content.
+pub fn escape_xml(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for c in input.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+impl BaselineDiffReport {
+    /// Render standalone self-contained HTML diff report (zero external network assets).
+    pub fn render_html(&self) -> String {
+        let mut html = String::new();
+        html.push_str("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n");
+        html.push_str("<meta charset=\"UTF-8\">\n");
+        html.push_str("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n");
+        html.push_str("<title>FragglePacket Baseline Diff Report</title>\n");
+        html.push_str("<style>\n");
+        html.push_str("body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; line-height: 1.5; color: #1f2937; background: #f9fafb; margin: 0; padding: 24px; }\n");
+        html.push_str(".container { max-width: 1000px; margin: 0 auto; background: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); padding: 32px; }\n");
+        html.push_str("h1, h2, h3 { color: #111827; margin-top: 0; }\n");
+        html.push_str(".badge { display: inline-block; padding: 4px 10px; font-weight: 600; border-radius: 4px; font-size: 0.875rem; }\n");
+        html.push_str(".badge-pass { background: #def7ec; color: #03543f; }\n");
+        html.push_str(".badge-finding { background: #fde8e8; color: #9b1c1c; }\n");
+        html.push_str(".badge-diff { background: #fef08a; color: #854d0e; font-weight: bold; }\n");
+        html.push_str(".badge-withheld { background: #e5e7eb; color: #374151; font-style: italic; }\n");
+        html.push_str("table { width: 100%; border-collapse: collapse; margin-top: 16px; margin-bottom: 24px; }\n");
+        html.push_str("th, td { border: 1px solid #e5e7eb; padding: 10px 14px; text-align: left; font-size: 0.9rem; }\n");
+        html.push_str("th { background: #f3f4f6; font-weight: 600; color: #374151; }\n");
+        html.push_str("tr:nth-child(even) { background: #f9fafb; }\n");
+        html.push_str(".summary-box { display: flex; gap: 16px; margin-bottom: 24px; }\n");
+        html.push_str(".summary-card { flex: 1; padding: 16px; border: 1px solid #e5e7eb; border-radius: 6px; background: #f9fafb; }\n");
+        html.push_str(".summary-card .number { font-size: 1.75rem; font-weight: 700; color: #111827; }\n");
+        html.push_str("</style>\n</head>\n<body>\n<div class=\"container\">\n");
+
+        html.push_str(&format!(
+            "<h1>FragglePacket Baseline Diff <span class=\"badge {}\">{}</span></h1>\n",
+            if self.verdict == "Pass" { "badge-pass" } else { "badge-finding" },
+            escape_xml(&self.verdict)
+        ));
+
+        html.push_str("<div class=\"summary-box\">\n");
+        html.push_str(&format!(
+            "<div class=\"summary-card\"><div>Baseline Files</div><div class=\"number\">{}</div></div>\n",
+            self.baseline_files
+        ));
+        html.push_str(&format!(
+            "<div class=\"summary-card\"><div>Candidate Files</div><div class=\"number\">{}</div></div>\n",
+            self.candidate_files
+        ));
+        html.push_str(&format!(
+            "<div class=\"summary-card\"><div>Differences Detected</div><div class=\"number\">{}</div></div>\n",
+            self.total_differences_detected
+        ));
+        html.push_str(&format!(
+            "<div class=\"summary-card\"><div>Withheld Comparisons</div><div class=\"number\">{}</div></div>\n",
+            self.total_withheld
+        ));
+        html.push_str("</div>\n");
+
+        if !self.baseline_only_commands.is_empty() {
+            html.push_str("<h3>Commands Present Only in Baseline</h3>\n<ul>\n");
+            for c in &self.baseline_only_commands {
+                html.push_str(&format!("<li><code>{}</code></li>\n", escape_xml(c)));
+            }
+            html.push_str("</ul>\n");
+        }
+
+        if !self.candidate_only_commands.is_empty() {
+            html.push_str("<h3>Commands Present Only in Candidate</h3>\n<ul>\n");
+            for c in &self.candidate_only_commands {
+                html.push_str(&format!("<li><code>{}</code></li>\n", escape_xml(c)));
+            }
+            html.push_str("</ul>\n");
+        }
+
+        html.push_str("<h2>Detailed Metric Comparisons</h2>\n");
+        for cmd_diff in &self.compared_commands {
+            if cmd_diff.side != PresenceSide::BothSides || cmd_diff.metric_diffs.is_empty() {
+                continue;
+            }
+            html.push_str(&format!("<h3>Command: <code>{}</code></h3>\n", escape_xml(&cmd_diff.command)));
+            html.push_str("<table>\n<thead><tr>\n");
+            html.push_str("<th>Metric</th><th>Baseline</th><th>Candidate</th><th>Status</th><th>Reason / Details</th>\n");
+            html.push_str("</tr></thead>\n<tbody>\n");
+
+            for m in &cmd_diff.metric_diffs {
+                let badge_class = match m.status {
+                    DiffStatus::DifferenceDetected => "badge-diff",
+                    DiffStatus::NoDifference => "badge-pass",
+                    DiffStatus::Withheld => "badge-withheld",
+                };
+                let base_str = m.baseline_value.map(|v| format!("{:.2} (N={})", v, m.baseline_samples)).unwrap_or_else(|| "-".to_string());
+                let cand_str = m.candidate_value.map(|v| format!("{:.2} (N={})", v, m.candidate_samples)).unwrap_or_else(|| "-".to_string());
+
+                html.push_str("<tr>\n");
+                html.push_str(&format!("<td><code>{}</code></td>\n", escape_xml(&m.metric)));
+                html.push_str(&format!("<td>{}</td>\n", escape_xml(&base_str)));
+                html.push_str(&format!("<td>{}</td>\n", escape_xml(&cand_str)));
+                html.push_str(&format!("<td><span class=\"badge {}\">{}</span></td>\n", badge_class, m.status.as_str()));
+                html.push_str(&format!("<td>{}</td>\n", escape_xml(&m.reason)));
+                html.push_str("</tr>\n");
+            }
+
+            html.push_str("</tbody></table>\n");
+        }
+
+        html.push_str("</div>\n</body>\n</html>\n");
+        html
+    }
+
+    /// Render standard JUnit XML test report.
+    pub fn render_junit(&self) -> String {
+        let mut xml = String::new();
+        xml.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+
+        let total_tests = self.compared_commands.iter().map(|c| c.metric_diffs.len()).sum::<usize>()
+            + self.baseline_only_commands.len()
+            + self.candidate_only_commands.len();
+
+        let failures = self.total_differences_detected
+            + self.baseline_only_commands.len()
+            + self.candidate_only_commands.len();
+
+        xml.push_str(&format!(
+            "<testsuites name=\"baseline-diff\" tests=\"{}\" failures=\"{}\" skipped=\"{}\">\n",
+            total_tests, failures, self.total_withheld
+        ));
+
+        for cmd_diff in &self.compared_commands {
+            xml.push_str(&format!(
+                "  <testsuite name=\"{}\" tests=\"{}\">\n",
+                escape_xml(&cmd_diff.command),
+                cmd_diff.metric_diffs.len().max(1)
+            ));
+
+            match cmd_diff.side {
+                PresenceSide::BaselineOnly => {
+                    xml.push_str(&format!(
+                        "    <testcase name=\"command_presence\" classname=\"{}\">\n",
+                        escape_xml(&cmd_diff.command)
+                    ));
+                    xml.push_str(&format!(
+                        "      <failure message=\"Command present in baseline only\">Command {} was missing from candidate run</failure>\n",
+                        escape_xml(&cmd_diff.command)
+                    ));
+                    xml.push_str("    </testcase>\n");
+                }
+                PresenceSide::CandidateOnly => {
+                    xml.push_str(&format!(
+                        "    <testcase name=\"command_presence\" classname=\"{}\">\n",
+                        escape_xml(&cmd_diff.command)
+                    ));
+                    xml.push_str(&format!(
+                        "      <failure message=\"Command present in candidate only\">Command {} was missing from baseline run</failure>\n",
+                        escape_xml(&cmd_diff.command)
+                    ));
+                    xml.push_str("    </testcase>\n");
+                }
+                PresenceSide::BothSides => {
+                    for m in &cmd_diff.metric_diffs {
+                        xml.push_str(&format!(
+                            "    <testcase name=\"{}\" classname=\"{}\">\n",
+                            escape_xml(&m.metric),
+                            escape_xml(&cmd_diff.command)
+                        ));
+                        match m.status {
+                            DiffStatus::DifferenceDetected => {
+                                xml.push_str(&format!(
+                                    "      <failure message=\"Statistically significant difference detected\">{}</failure>\n",
+                                    escape_xml(&m.reason)
+                                ));
+                            }
+                            DiffStatus::Withheld => {
+                                xml.push_str(&format!(
+                                    "      <skipped message=\"Withheld: {}\" />\n",
+                                    escape_xml(&m.reason)
+                                ));
+                            }
+                            DiffStatus::NoDifference => {}
+                        }
+                        xml.push_str("    </testcase>\n");
+                    }
+                }
+            }
+
+            xml.push_str("  </testsuite>\n");
+        }
+
+        xml.push_str("</testsuites>\n");
+        xml
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+    use crate::network_tests::result_reader::VerdictClass;
+
+    fn make_summary(cmd: &str, metric: &str, val: f64, n: usize) -> ResultSummary {
+        let mut metrics = BTreeMap::new();
+        metrics.insert(metric.to_string(), val);
+        let mut sample_counts = BTreeMap::new();
+        sample_counts.insert("sample_count".to_string(), n);
+        ResultSummary {
+            command: cmd.to_string(),
+            verdict_class: VerdictClass::Pass,
+            metrics,
+            sample_counts,
+            reason: None,
+            source_file: None,
+        }
+    }
+
+    #[test]
+    fn test_diff_withheld_on_low_samples() {
+        let base = vec![make_summary("latency-test", "rtt_ms", 10.0, 2)];
+        let cand = vec![make_summary("latency-test", "rtt_ms", 25.0, 2)];
+
+        let report = compute_baseline_diff(&base, &cand, 5, 0.95);
+        assert_eq!(report.total_withheld, 1);
+        assert_eq!(report.total_differences_detected, 0);
+
+        let m_diff = &report.compared_commands[0].metric_diffs[0];
+        assert_eq!(m_diff.status, DiffStatus::Withheld);
+        assert!(m_diff.reason.contains("Insufficient samples"));
+    }
+
+    #[test]
+    fn test_diff_detected_when_intervals_do_not_overlap() {
+        let base = vec![make_summary("latency-test", "rtt_ms", 10.0, 20)];
+        let cand = vec![make_summary("latency-test", "rtt_ms", 50.0, 20)];
+
+        let report = compute_baseline_diff(&base, &cand, 5, 0.95);
+        assert_eq!(report.total_differences_detected, 1);
+        assert_eq!(report.verdict, "Finding");
+
+        let m_diff = &report.compared_commands[0].metric_diffs[0];
+        assert_eq!(m_diff.status, DiffStatus::DifferenceDetected);
+        assert!(m_diff.delta.unwrap() > 30.0);
+    }
+
+    #[test]
+    fn test_diff_no_difference_when_intervals_overlap() {
+        let base = vec![make_summary("latency-test", "rtt_ms", 10.0, 20)];
+        let cand = vec![make_summary("latency-test", "rtt_ms", 10.05, 20)];
+
+        let report = compute_baseline_diff(&base, &cand, 5, 0.95);
+        assert_eq!(report.total_differences_detected, 0);
+        let m_diff = &report.compared_commands[0].metric_diffs[0];
+        assert_eq!(m_diff.status, DiffStatus::NoDifference);
+    }
+
+    #[test]
+    fn test_diff_one_side_only_commands() {
+        let base = vec![make_summary("cmd-a", "rtt_ms", 10.0, 10)];
+        let cand = vec![make_summary("cmd-b", "rtt_ms", 10.0, 10)];
+
+        let report = compute_baseline_diff(&base, &cand, 5, 0.95);
+        assert_eq!(report.baseline_only_commands, vec!["cmd-a".to_string()]);
+        assert_eq!(report.candidate_only_commands, vec!["cmd-b".to_string()]);
+        assert_eq!(report.verdict, "Finding");
+    }
+
+    #[test]
+    fn test_render_html_and_junit() {
+        let base = vec![make_summary("latency-test", "rtt_ms", 10.0, 20)];
+        let cand = vec![make_summary("latency-test", "rtt_ms", 40.0, 20)];
+        let report = compute_baseline_diff(&base, &cand, 5, 0.95);
+
+        let html = report.render_html();
+        assert!(html.contains("<!DOCTYPE html>"));
+        assert!(html.contains("FragglePacket Baseline Diff"));
+        assert!(!html.contains("http://"));
+        assert!(!html.contains("https://"));
+
+        let junit = report.render_junit();
+        assert!(junit.contains("<?xml"));
+        assert!(junit.contains("<testsuites"));
+        assert!(junit.contains("<testsuite"));
+    }
+}

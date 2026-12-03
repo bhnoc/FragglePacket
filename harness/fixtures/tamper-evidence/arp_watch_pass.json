@@ -1,0 +1,9 @@
+{
+  "command": "arp-watch",
+  "verdict": "Pass",
+  "status": "pass",
+  "ip_conflicts": 0,
+  "proxy_arp_detected": false,
+  "sample_count": 50,
+  "packets_inspected": 50
+}

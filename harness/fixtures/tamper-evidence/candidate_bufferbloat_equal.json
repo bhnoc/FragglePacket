@@ -1,0 +1,10 @@
+{
+  "command": "bufferbloat",
+  "verdict": "Pass",
+  "status": "pass",
+  "idle_latency_ms": 8.52,
+  "download_latency_ms": 14.19,
+  "upload_latency_ms": 16.01,
+  "sample_count": 40,
+  "responsiveness_rpm": 948.0
+}
