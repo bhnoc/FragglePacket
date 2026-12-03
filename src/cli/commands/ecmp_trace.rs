@@ -135,7 +135,7 @@ pub fn run(args: &EcmpTraceArgs) {
     println!("\n{}", "Bucket Summaries:".yellow().bold());
     for b in &report.bucket_summaries {
         let status = if b.is_faulty { "FAULTY (loss detected)".red() } else { "CLEAN".green() };
-        println!("  Bucket {:2} (sport {}): reached={} hops, loss={} -> {}", b.bucket, b.source_port, b.hops_reached, b.loss_count, status);
+        println!("  Bucket {:2} ({}): reached={} hops, loss={} -> {}", b.bucket, b.bucket_key, b.hops_reached, b.loss_count, status);
     }
 
     if !report.findings.is_empty() {
