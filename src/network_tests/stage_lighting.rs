@@ -686,7 +686,7 @@ mod tests {
     fn wrap_udp(src_ip: [u8; 4], dst_ip: [u8; 4], src_port: u16, dst_port: u16, payload: &[u8]) -> Vec<u8> {
         let mut frame = Vec::new();
         frame.extend_from_slice(&[0x01, 0x00, 0x5e, 0x7f, 0x00, 0x01]);
-        frame.extend_from_slice(&[0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
+        frame.extend_from_slice(&[0x02, 0x00, 0x00, 0x00, 0x01, 0x55]);
         frame.extend_from_slice(&0x0800u16.to_be_bytes());
 
         let total_ip_len = 20 + 8 + payload.len() as u16;
