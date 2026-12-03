@@ -198,6 +198,8 @@ pub enum Commands {
     WiredControl(commands::wired_control::WiredControlArgs),
     /// Process-model equivalence and receive-path artifact guard: withholds a directional-collapse verdict unless it reproduces across native-bidir and paired-process methods (GAP-069)
     ProcessModel(commands::process_model::ProcessModelArgs),
+    /// Statistical flap detection and changepoint segmentation (CUSUM and PELT) over metric series
+    FlapDetect(commands::flap_detect::FlapDetectArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -290,6 +292,7 @@ pub fn dispatch(args: Args) {
         Some(Commands::MulticlientFairness(a)) => commands::multiclient_fairness::run(&a),
         Some(Commands::WiredControl(a)) => commands::wired_control::run(&a),
         Some(Commands::ProcessModel(a)) => commands::process_model::run(&a),
+        Some(Commands::FlapDetect(a)) => commands::flap_detect::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }
