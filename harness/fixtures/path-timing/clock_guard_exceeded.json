@@ -1,0 +1,15 @@
+{
+  "node_label": "local",
+  "ntp_server": "time.apple.com",
+  "offset": {
+    "offset_ms": 125.0,
+    "uncertainty_ms": 15.0
+  },
+  "max_skew_ms": 50.0,
+  "outcome": "ExceedsTolerance",
+  "timestamp": {
+    "wall_clock_unix_ms": 1733220000000,
+    "monotonic_nanos_since_process_start": 1000000000
+  },
+  "explanation": "clock offset + uncertainty (140.0ms) exceeds 50.0ms tolerance"
+}

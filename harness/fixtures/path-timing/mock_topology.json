@@ -1,0 +1,57 @@
+{
+  "target": "198.51.100.1",
+  "max_hops": 3,
+  "hops": [
+    {
+      "hop": 1,
+      "routes": [
+        {
+          "hash_bucket": 0,
+          "member_ip": "10.0.0.1",
+          "rtt_ms": 1.2,
+          "loss": false
+        },
+        {
+          "hash_bucket": 1,
+          "member_ip": "10.0.0.2",
+          "rtt_ms": 1.4,
+          "loss": false
+        }
+      ]
+    },
+    {
+      "hop": 2,
+      "routes": [
+        {
+          "hash_bucket": 0,
+          "member_ip": "10.1.0.1",
+          "rtt_ms": 5.1,
+          "loss": false
+        },
+        {
+          "hash_bucket": 1,
+          "member_ip": "10.1.0.2",
+          "rtt_ms": 5.3,
+          "loss": true
+        }
+      ]
+    },
+    {
+      "hop": 3,
+      "routes": [
+        {
+          "hash_bucket": 0,
+          "member_ip": "198.51.100.1",
+          "rtt_ms": 11.0,
+          "loss": false
+        },
+        {
+          "hash_bucket": 1,
+          "member_ip": "198.51.100.1",
+          "rtt_ms": 11.2,
+          "loss": false
+        }
+      ]
+    }
+  ]
+}

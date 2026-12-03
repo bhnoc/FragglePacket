@@ -83,4 +83,7 @@ pub use dns_secure::DnsSecureCompareTest;
 pub mod counter_linux;
 pub mod telemetry_ingest;
 pub mod telemetry_drift;
+pub mod ecmp_trace;
+pub mod stamp;
+pub mod soak;
 

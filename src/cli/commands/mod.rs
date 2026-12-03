@@ -80,4 +80,7 @@ pub mod flap_detect;
 pub mod counter_linux;
 pub mod ingest;
 pub mod drift;
+pub mod ecmp_trace;
+pub mod stamp;
+pub mod soak;
 

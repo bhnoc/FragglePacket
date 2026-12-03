@@ -355,6 +355,9 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "counter-linux", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::LinuxForLiveSampling, needs_privilege: false, gaps: Some("GAP-031"), summary: "Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts" },
     Cmd { name: "ingest", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Ingest and validate operator-supplied JSON telemetry and run fault-detection rules" },
     Cmd { name: "drift", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Reconcile intended-state configuration with observed switch telemetry to detect configuration drift" },
+    Cmd { name: "ecmp-trace", bucket: Bucket::PathMtu, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "ECMP flow-hash path traceroute across source ports with divergence and loss detection" },
+    Cmd { name: "stamp", bucket: Bucket::PathMtu, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay" },
+    Cmd { name: "soak", bucket: Bucket::Throughput, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker" },
 ];
 
 /// Commands in one bucket, in declaration order.

@@ -231,6 +231,9 @@ description is the authoritative reference.
 | `counter-linux` | Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts |
 | `ingest` | Ingest and validate operator-supplied JSON telemetry and run fault-detection rules |
 | `drift` | Reconcile intended-state configuration with observed switch telemetry to detect configuration drift |
+| `ecmp-trace` | ECMP flow-hash path traceroute across source ports with divergence and loss detection |
+| `stamp` | RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay |
+| `soak` | Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker |
 
 Shared top-level flags apply to the legacy MTU commands: `--target`, `--min`, `--max`, `--timeout-ms`, `--retries`. Full flag table in [docs/CLI.md](docs/CLI.md).
 

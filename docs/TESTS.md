@@ -91,6 +91,9 @@ evidence cannot support, rather than printing a plausible number.
 | GAP-031 | `counter-linux` | Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts |
 | Track 5 | `ingest` | Ingest and validate operator-supplied JSON telemetry of schema fragglepacket-telemetry-v1 and run deterministic fault-detection rules |
 | Track 5 | `drift` | Reconcile intended-state configuration with observed switch telemetry to detect configuration drift |
+| Track 1/4 | `ecmp-trace` | ECMP flow-hash path traceroute across source ports with divergence and loss detection |
+| Track 1 | `stamp` | RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay |
+| Track 7 | `soak` | Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker |
 
 ## Legacy and utility subcommands
 

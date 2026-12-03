@@ -206,6 +206,12 @@ pub enum Commands {
     Ingest(commands::ingest::IngestArgs),
     /// Reconcile intended-state configuration with observed switch telemetry to detect configuration drift
     Drift(commands::drift::DriftArgs),
+    /// ECMP flow-hash path traceroute across source ports with divergence and loss detection
+    EcmpTrace(commands::ecmp_trace::EcmpTraceArgs),
+    /// RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay
+    Stamp(commands::stamp::StampArgs),
+    /// Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker
+    Soak(commands::soak::SoakArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -302,6 +308,9 @@ pub fn dispatch(args: Args) {
         Some(Commands::CounterLinux(a)) => commands::counter_linux::run(&a),
         Some(Commands::Ingest(a)) => commands::ingest::run(&a),
         Some(Commands::Drift(a)) => commands::drift::run(&a),
+        Some(Commands::EcmpTrace(a)) => commands::ecmp_trace::run(&a),
+        Some(Commands::Stamp(a)) => commands::stamp::run(&a),
+        Some(Commands::Soak(a)) => commands::soak::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

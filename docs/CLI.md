@@ -112,6 +112,9 @@ fraggle-packet <cmd> --help
 | `counter-linux` | `counter-linux [OPTIONS]` | Linux interface counter telemetry (/proc/net/dev, snmp, netstat, ethtool) with wraparound handling and evidence-qualified fault verdicts |
 | `ingest` | `ingest [OPTIONS]` | Ingest and validate operator-supplied JSON telemetry and run fault-detection rules |
 | `drift` | `drift [OPTIONS]` | Reconcile intended-state configuration with observed switch telemetry to detect configuration drift |
+| `ecmp-trace` | `ecmp-trace [OPTIONS]` | ECMP flow-hash path traceroute across source ports with divergence and loss detection |
+| `stamp` | `stamp [OPTIONS]` | RFC 8762 STAMP sender and reflector over UDP with clock-sync gated one-way delay |
+| `soak` | `soak [OPTIONS]` | Bounded open-loop soak test with atomic checkpointing, JSONL logging, and circuit breaker |
 
 ## Detailed reference: legacy MTU commands
 
