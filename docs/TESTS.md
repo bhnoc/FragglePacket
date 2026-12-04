@@ -18,7 +18,7 @@ concludes a capability exists when it does not:
    front instead of becoming a CLI error to decode. **117 of 123** emit `--json`;
    the other six (`tui`, `serve`, `dsl-demo`, `fuzz`, `replay`, `probe`) are
    interactive, long-running, or produce a file rather than a result document.
-3. **1678 harness checks** (`harness/acid.sh`) — the ratchet that proves the
+3. **1765 harness checks** (`harness/acid.sh`) — the ratchet that proves the
    above behave as documented. Only grows, never shrinks.
 
 Full flag-level reference for every subcommand is in [CLI.md](CLI.md). This page
