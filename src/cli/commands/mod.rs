@@ -120,4 +120,5 @@ pub mod venue_scorecard;
 pub mod diagnose_results;
 pub mod venue_run;
 pub mod impair_harness;
+pub mod cable_tdr;
 

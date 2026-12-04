@@ -1,0 +1,4 @@
+this is total gibberish
+line 2 without any recognizable pairs or codes
+random junk: 12345
+foo bar baz

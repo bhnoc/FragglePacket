@@ -124,4 +124,5 @@ pub mod baseline_diff;
 pub mod venue_scorecard;
 pub mod profile;
 pub mod impair_harness;
+pub mod cable_tdr;
 

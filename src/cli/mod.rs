@@ -284,6 +284,8 @@ pub enum Commands {
     VenueRun(commands::venue_run::VenueRunArgs),
     /// Run synthetic impairment test fixtures and validate detector verdicts
     ImpairHarness(commands::impair_harness::ImpairHarnessArgs),
+    /// Time Domain Reflectometry (TDR) Ethernet cable diagnostics and pair fault detection via ethtool. DISRUPTIVE: drops link during test
+    CableTdr(commands::cable_tdr::CableTdrArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -419,6 +421,7 @@ pub fn dispatch(args: Args) {
         Some(Commands::DiagnoseResults(a)) => commands::diagnose_results::run(&a),
         Some(Commands::VenueRun(a)) => commands::venue_run::run(&a),
         Some(Commands::ImpairHarness(a)) => commands::impair_harness::run(&a),
+        Some(Commands::CableTdr(a)) => commands::cable_tdr::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

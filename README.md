@@ -271,6 +271,7 @@ description is the authoritative reference.
 | `diagnose-results` | Correlate collected JSON test results against diagnosis rules and emit ranked diagnoses |
 | `venue-run` | Run a venue profile scenario with explicit authorization gating and manifest recording |
 | `impair-harness` | Synthetic network impairment test fixture and detector self-validation |
+| `cable-tdr` | Time Domain Reflectometry (TDR) Ethernet cable diagnostics and pair fault detection via ethtool |
 
 Shared top-level flags apply to the legacy MTU commands: `--target`, `--min`, `--max`, `--timeout-ms`, `--retries`. Full flag table in [docs/CLI.md](docs/CLI.md).
 
@@ -286,6 +287,7 @@ Most tests run unprivileged. A small set of features require raw sockets and the
 | PCAP replay (`replay`) | Yes | AF_PACKET on Linux, IP_HDRINCL on BSD/macOS |
 | Active PMTU probe (`probe`) | Yes | Raw capture plus raw send |
 | Passive capture (probe engine) | Yes | AF_PACKET socket open |
+| `cable-tdr` (live) | Yes | Requires CAP_NET_ADMIN / root on Linux to invoke `ethtool --cable-test` |
 
 The desktop app detects elevation at startup by checking `geteuid` and displays a banner listing disabled features. On Linux you can grant capabilities once instead of running as root:
 

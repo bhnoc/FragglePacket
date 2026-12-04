@@ -151,6 +151,7 @@ fraggle-packet <cmd> --help
 | `diagnose-results` | `diagnose-results [OPTIONS]` | Correlate collected JSON test results against diagnosis rules and emit ranked diagnoses |
 | `venue-run` | `venue-run [OPTIONS] --profile <PROFILE>` | Run a venue profile scenario with explicit authorization gating and manifest recording |
 | `impair-harness` | `impair-harness [OPTIONS] [ACTION]` | Synthetic network impairment test fixture and detector self-validation |
+| `cable-tdr` | `cable-tdr [OPTIONS]` | Time Domain Reflectometry (TDR) Ethernet cable diagnostics and pair fault detection via ethtool |
 
 ## Detailed reference: legacy MTU commands
 
@@ -537,6 +538,20 @@ Synthetic network impairment test fixture and detector self-validation.
 | `--list` | false | List all known scenarios |
 | `--json` | false | Output results in JSON format |
 
+### cable-tdr
+
+Time Domain Reflectometry (TDR) Ethernet cable diagnostics and pair fault detection via ethtool. DISRUPTIVE: drops link during test.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `-i, --interface <INTERFACE>` | None | Network interface to test (e.g. eth0). Required for live testing |
+| `--authorize-disruptive <AUTHORIZE_DISRUPTIVE>` | None | Explicit operator authorization statement. cable-tdr drops the link during testing and requires this flag for live execution |
+| `--fixture <FIXTURE>` | None | Offline fixture containing `ethtool --cable-test` output |
+| `--from-fixture <FROM_FIXTURE>` | None | Directory containing fixture files (`cable_test.txt` and optional `ethtool.txt`) |
+| `--ethtool-fixture <ETHTOOL_FIXTURE>` | None | Offline fixture containing `ethtool <iface>` link configuration output for speed/duplex cross-check |
+| `-T, --timeout-secs <TIMEOUT_SECS>` | `15` | Timeout in seconds for ethtool command execution |
+| `--all-pairs` | false | Audit all cable pairs (for profile compatibility) |
+| `--json` | false | Emit JSON output directly |
 
 
 
