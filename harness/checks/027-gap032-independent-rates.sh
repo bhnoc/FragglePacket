@@ -50,14 +50,14 @@ else
     pass "synthetic sweep produces a JSON report"
 
     upload_lossy="$(printf '%s' "$out" | json_get upload_first_lossy)"
-    if printf '%s' "$upload_lossy" | grep -q '"Found"'; then
+    if grep -q '"Found"' <<<"$upload_lossy"; then
         pass "upload direction reports a Found first-lossy-rate (matches field data: clean 250, lossy 300)"
     else
         fail "upload direction reports a Found first-lossy-rate" "got: $upload_lossy"
     fi
 
     download_lossy="$(printf '%s' "$out" | json_get download_first_lossy)"
-    if printf '%s' "$download_lossy" | grep -q '"Found"'; then
+    if grep -q '"Found"' <<<"$download_lossy"; then
         pass "download direction reports a Found first-lossy-rate (matches field data: clean 250, lossy 300)"
     else
         fail "download direction reports a Found first-lossy-rate" "got: $download_lossy"

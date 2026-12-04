@@ -128,14 +128,14 @@ fi
 # --- no output anywhere contains a BSSID/SSID/MAC-shaped string ---
 mac_pattern='([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}'
 all_json="$same_out$radio_change_out$diff_ap_out"
-if printf '%s' "$all_json" | grep -Eq "$mac_pattern"; then
+if grep -Eq "$mac_pattern" <<<"$all_json"; then
     fail "ap-identity JSON output carries no MAC-shaped string" "found a MAC-shaped token"
 else
     pass "ap-identity JSON output carries no MAC-shaped string"
 fi
 
 human="$("$BIN" ap-identity --compare-before-after --inject-fixture --inject-second-sample different-ap 2>&1)"
-if printf '%s' "$human" | grep -Eq "$mac_pattern"; then
+if grep -Eq "$mac_pattern" <<<"$human"; then
     fail "ap-identity human output carries no MAC-shaped string" "found a MAC-shaped token"
 else
     pass "ap-identity human output carries no MAC-shaped string"
@@ -150,7 +150,7 @@ if net_guard; then
         skip "real ap-identity run produces a report" "no output"
     else
         pass "real ap-identity run produces a report"
-        if printf '%s' "$real_out" | grep -Eq "$mac_pattern"; then
+        if grep -Eq "$mac_pattern" <<<"$real_out"; then
             fail "real run's output carries no MAC-shaped string" "found a MAC-shaped token"
         else
             pass "real run's output carries no MAC-shaped string"

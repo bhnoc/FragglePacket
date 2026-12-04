@@ -112,7 +112,7 @@ if [ -z "$real_out" ]; then
     fail "a real (non-fixture) roaming run produces a JSON report" "no output"
 else
     pass "a real (non-fixture) roaming run produces a JSON report"
-    if printf '%s' "$real_out" | grep -Eq "$mac_pattern"; then
+    if grep -Eq "$mac_pattern" <<<"$real_out"; then
         fail "the real run's output carries no BSSID-shaped string" "found a MAC-shaped token"
     else
         pass "the real run's output carries no BSSID-shaped string"

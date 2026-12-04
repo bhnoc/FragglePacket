@@ -31,7 +31,7 @@ else
 fi
 
 # load-guard is the one command that currently fabricates radio state.
-if printf '%s' "$synthetic_flags" | grep -q 'load-guard:--fake-radio'; then
+if grep -q 'load-guard:--fake-radio' <<<"$synthetic_flags"; then
     base="--interface en0 --rate-mbps 5 --duration-secs 1 --concurrency 1 --maintenance"
 
     faked="$("$BIN" load-guard $base --fake-radio --json 2>/dev/null | sed -n '/^{/,$p')"

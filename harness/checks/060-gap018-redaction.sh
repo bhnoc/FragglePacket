@@ -32,7 +32,7 @@ else
     mac_leak=""
     for sub in $subcommands; do
         help_out="$("$BIN" "$sub" --help 2>&1)"
-        if printf '%s' "$help_out" | grep -qoE '([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}'; then
+        if grep -qoE '([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}' <<<"$help_out"; then
             mac_leak="$mac_leak $sub"
         fi
     done
@@ -46,13 +46,13 @@ fi
 # --- commands this agent routed through the shared policy: default output
 # redacts, --retain-identifiers reveals ---
 me_out="$("$BIN" mss-evidence --ingest "$FIXTURE_DIR/pcap/mixed-head.pcap" 2>&1)"
-if printf '%s' "$me_out" | grep -qoE '\b10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\b'; then
+if grep -qoE '\b10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\b' <<<"$me_out"; then
     fail "mss-evidence default output redacts private IPs" "found a raw 10.x address"
 else
     pass "mss-evidence default output redacts private IPs"
 fi
 me_retained="$("$BIN" mss-evidence --ingest "$FIXTURE_DIR/pcap/mixed-head.pcap" --retain-identifiers 2>&1)"
-if printf '%s' "$me_retained" | grep -qoE '\b10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\b'; then
+if grep -qoE '\b10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\b' <<<"$me_retained"; then
     pass "mss-evidence --retain-identifiers reveals raw IPs"
 else
     fail "mss-evidence --retain-identifiers reveals raw IPs" "no raw 10.x address found even with the retain flag"
@@ -72,7 +72,7 @@ if net_guard; then
     if [ -z "$pp_out" ]; then
         skip "provider-path default output redacts the local hop's private IP" "no output / no network / no en8"
     else
-        if printf '%s' "$pp_out" | grep -qoE '\b(10|192\.168|172\.(1[6-9]|2[0-9]|3[0-1]))\.[0-9]{1,3}\.[0-9]{1,3}\b'; then
+        if grep -qoE '\b(10|192\.168|172\.(1[6-9]|2[0-9]|3[0-1]))\.[0-9]{1,3}\.[0-9]{1,3}\b' <<<"$pp_out"; then
             fail "provider-path default output redacts the local hop's private IP" "found a raw private address"
         else
             pass "provider-path default output redacts the local hop's private IP"

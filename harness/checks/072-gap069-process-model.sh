@@ -46,13 +46,13 @@ if netstat -s -p tcp 2>/dev/null | grep -qi collaps; then
     skip "host genuinely lacks TCPRcvCollapsed (regression not exercisable here)" "netstat -s -p tcp reports a collapse line on this host"
 else
     out="$("$BIN" process-model --inject-fixture pv10-collapse 2>&1)"
-    if printf '%s' "$out" | grep -qE 'TCPRcvCollapsed=platform-limited'; then
+    if grep -qE 'TCPRcvCollapsed=platform-limited' <<<"$out"; then
         pass "native-side TCPRcvCollapsed reports platform-limited on this macOS host"
     else
         fail "native-side TCPRcvCollapsed reports platform-limited on this macOS host" \
             "expected 'TCPRcvCollapsed=platform-limited' in output :: $(printf '%s' "$out" | tail -5 | tr '\n' ' ')"
     fi
-    if printf '%s' "$out" | grep -qE 'TCPRcvCollapsed=0([^0-9]|$)'; then
+    if grep -qE 'TCPRcvCollapsed=0([^0-9]|$)' <<<"$out"; then
         fail "TCPRcvCollapsed is never printed as a bare zero on this host" \
             "found a literal zero-valued TCPRcvCollapsed, which would falsely exonerate the paired-process method"
     else
@@ -89,7 +89,7 @@ else
     fail "PV10 field-evidence fixture classifies as MethodSpecificUnfairness" "got verdict kind '$verdict_kind'"
 fi
 detail="$(printf '%s' "$pv10_json" | json_get verdict.MethodSpecificUnfairness.detail)"
-if printf '%s' "$detail" | grep -q "shared-capacity saturation"; then
+if grep -q "shared-capacity saturation" <<<"$detail"; then
     pass "PV10 verdict detail names shared-capacity saturation distinctly"
 else
     fail "PV10 verdict detail names shared-capacity saturation distinctly" "detail: $detail"

@@ -48,7 +48,9 @@ check_contains() {
     local name="$1" needle="$2"; shift 2
     local out
     out="$("$@" 2>&1 || true)"
-    if printf '%s' "$out" | grep -qF -- "$needle"; then
+    # Here-string, not `printf | grep -q`: under `set -o pipefail` grep -q exits on the first
+    # match, printf takes SIGPIPE on a large output, and a present needle reads as absent.
+    if grep -qF -- "$needle" <<<"$out"; then
         pass "$name"
     else
         fail "$name" "missing '$needle' in output :: $(printf '%s' "$out" | tail -3 | tr '\n' ' ')"
@@ -60,7 +62,7 @@ check_lacks() {
     local name="$1" needle="$2"; shift 2
     local out
     out="$("$@" 2>&1 || true)"
-    if printf '%s' "$out" | grep -qF -- "$needle"; then
+    if grep -qF -- "$needle" <<<"$out"; then
         fail "$name" "found forbidden '$needle'"
     else
         pass "$name"

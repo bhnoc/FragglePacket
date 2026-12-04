@@ -24,7 +24,7 @@ check_contains "a role must declare loading or observing" "--role" \
 
 # One side alone can never yield a verdict.
 out_a="$("$BIN" multiclient-fairness --descriptor-a "$WORK_DIR/nope-a.json" 2>&1 || true)"
-if printf '%s' "$out_a" | grep -qiE "refus|missing|error|could not"; then
+if grep -qiE "refus|missing|error|could not" <<<"$out_a"; then
     pass "a single descriptor never yields a cross-client verdict"
 else
     fail "a single descriptor never yields a cross-client verdict" \
@@ -56,7 +56,7 @@ check_contains "fairness is withheld without samples from independent roles" \
 # --- privacy ---------------------------------------------------------------
 for fixture in no-overlap shared-listener; do
     out="$("$BIN" multiclient-fairness --inject-fixture "$fixture" 2>&1 || true)"
-    if printf '%s' "$out" | grep -qE '([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}'; then
+    if grep -qE '([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}' <<<"$out"; then
         fail "descriptor output carries no MAC/BSSID ($fixture)" "MAC-shaped token present"
     else
         pass "descriptor output carries no MAC/BSSID ($fixture)"

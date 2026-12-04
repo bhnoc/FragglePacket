@@ -1,8 +1,10 @@
 //! TLS 1.3 ClientHello ossification probe and private-issuer check.
 //!
-//! Field layout follows RFC 8446. RFC 8446 may be obsoleted by RFC 9846.
-//! The numeric layout lives in the constants below and is UNVERIFIED
-//! against RFC 9846.
+//! Field layout follows RFC 9846 (which obsoletes RFC 8446). Checked against the RFC 9846 text:
+//! section 4.2.2 (ClientHello, legacy_version 0x0303, legacy_session_id), section 5.1
+//! (legacy_record_version 0x0301 allowed on the first ClientHello), Appendix B.4 (cipher suite
+//! values) and Appendix E.4 (middlebox compatibility mode: non-empty session id plus a dummy
+//! change_cipher_spec record).
 //!
 //! This module owns the ClientHello bytes, the flight parser, and the
 //! issuer comparison. It does not complete a TLS 1.3 key schedule for the
@@ -16,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use super::probe_bounds::{self, Verdict};
 
-/// TLS record content type: change_cipher_spec. RFC 8446 section 5.1.
+/// TLS record content type: change_cipher_spec. RFC 9846 section 5.1.
 pub const TLS_CONTENT_CCS: u8 = 20;
 /// TLS record content type: alert.
 pub const TLS_CONTENT_ALERT: u8 = 21;
@@ -30,7 +32,7 @@ pub const HS_SERVER_HELLO: u8 = 2;
 pub const HS_CERTIFICATE: u8 = 11;
 /// legacy_version inside ClientHello / ServerHello. TLS 1.2 value.
 pub const TLS_LEGACY_VERSION: u16 = 0x0303;
-/// Record version on a ClientHello. RFC 8446 allows 0x0301 here.
+/// Record version on a first ClientHello. RFC 9846 section 5.1 says SHOULD be 0x0301.
 pub const TLS_RECORD_VERSION_COMPAT: u16 = 0x0301;
 /// supported_versions value for TLS 1.3.
 pub const TLS_13_VERSION: u16 = 0x0304;

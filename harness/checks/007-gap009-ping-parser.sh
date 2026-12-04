@@ -45,9 +45,9 @@ check_contains "darwin ok fixture carries the exact captured numbers" \
 #     latency on this macOS host, the bug's user-visible symptom ---
 if net_guard; then
     live_out="$("$BIN" test 127.0.0.1 --categories rtt 2>/dev/null || true)"
-    if printf '%s' "$live_out" | grep -q "avg_ms: 0.00"; then
+    if grep -q "avg_ms: 0.00" <<<"$live_out"; then
         fail "live RTT run against 127.0.0.1 never reports avg_ms: 0.00" "got zero avg_ms"
-    elif printf '%s' "$live_out" | grep -q "avg_ms:"; then
+    elif grep -q "avg_ms:" <<<"$live_out"; then
         pass "live RTT run against 127.0.0.1 reports a non-zero avg_ms"
     else
         skip "live RTT run against 127.0.0.1 reports a non-zero avg_ms" "no avg_ms in output (ping unavailable in this environment)"

@@ -75,14 +75,14 @@ else
     else
         fail "mapped_address is absent (null) by default" "got: $addr0"
     fi
-    if printf '%s' "$default_out" | grep -Eq "$ip_pattern"; then
+    if grep -Eq "$ip_pattern" <<<"$default_out"; then
         fail "default JSON output carries no IP-shaped string" "found an IP-shaped token"
     else
         pass "default JSON output carries no IP-shaped string"
     fi
 fi
 default_human="$("$BIN" stun-turn --inject-fixture stable 2>&1)"
-if printf '%s' "$default_human" | grep -Eq "$ip_pattern"; then
+if grep -Eq "$ip_pattern" <<<"$default_human"; then
     fail "default human output carries no IP-shaped string" "found an IP-shaped token"
 else
     pass "default human output carries no IP-shaped string"
@@ -94,7 +94,7 @@ check_contains "default human output states the address is hidden, with the reve
 # --- --reveal-mapped-address: the real address now appears ---
 reveal_out="$("$BIN" stun-turn --inject-fixture stable --reveal-mapped-address --json 2>/dev/null | sed -n '/^{/,$p')"
 reveal_addr="$(printf '%s' "$reveal_out" | json_get bindings.0.mapped_address)"
-if printf '%s' "$reveal_addr" | grep -Eq "$ip_pattern"; then
+if grep -Eq "$ip_pattern" <<<"$reveal_addr"; then
     pass "--reveal-mapped-address surfaces the real mapped address"
 else
     fail "--reveal-mapped-address surfaces the real mapped address" "got: $reveal_addr"
@@ -185,7 +185,7 @@ if net_guard; then
         else
             fail "a real STUN binding produces a mapping verdict" "got: $real_verdict"
         fi
-        if printf '%s' "$real_out" | grep -Eq "$ip_pattern"; then
+        if grep -Eq "$ip_pattern" <<<"$real_out"; then
             fail "the real run's default JSON output carries no IP-shaped string" "found an IP-shaped token"
         else
             pass "the real run's default JSON output carries no IP-shaped string"

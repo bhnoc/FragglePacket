@@ -48,7 +48,7 @@ else
     fi
 
     limitations="$(printf '%s' "$out" | json_get platform_limitations)"
-    if printf '%s' "$limitations" | grep -qi "retry" && printf '%s' "$limitations" | grep -qi "wmm"; then
+    if grep -qi "retry" <<<"$limitations" && grep -qi "wmm" <<<"$limitations"; then
         pass "platform_limitations lists retries and WMM as unsupported on this platform"
     else
         fail "platform_limitations lists retries and WMM as unsupported on this platform" "got: $limitations"
@@ -68,7 +68,7 @@ if [ -z "$denied_out" ]; then
     fail "privilege-denied run names the exact elevation command" "no output"
 else
     note="$(printf '%s' "$denied_out" | json_get privilege_note)"
-    if printf '%s' "$note" | grep -q "sudo wdutil info"; then
+    if grep -q "sudo wdutil info" <<<"$note"; then
         pass "privilege-denied run names the exact elevation command (sudo wdutil info)"
     else
         fail "privilege-denied run names the exact elevation command" "got: $note"
@@ -105,7 +105,7 @@ if net_guard; then
         skip "real radio-diagnostic run produces a report" "no output"
     else
         pass "real radio-diagnostic run produces a report"
-        if printf '%s' "$real_out" | grep -Eq "$mac_pattern"; then
+        if grep -Eq "$mac_pattern" <<<"$real_out"; then
             fail "real run's output carries no MAC-shaped string" "found a MAC-shaped token"
         else
             pass "real run's output carries no MAC-shaped string"

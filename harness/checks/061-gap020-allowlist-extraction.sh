@@ -21,7 +21,7 @@ check_ok "cargo test proves a resumed allowed section after a disallowed one sti
 # --- source-level guarantee: SectionAllowlist has no method that returns
 # or exposes a disallowed section's raw text, only the per-field callback ---
 allowlist_impl="$(grep -E "^impl.*SectionAllowlist" -A 30 "$REPO_ROOT/src/redact.rs")"
-if printf '%s' "$allowlist_impl" | grep -qE "pub fn raw_text|pub fn all_sections|pub fn full_text"; then
+if grep -qE "pub fn raw_text|pub fn all_sections|pub fn full_text" <<<"$allowlist_impl"; then
     fail "SectionAllowlist exposes no whole-text/raw-section accessor" "found a raw-text accessor"
 else
     pass "SectionAllowlist exposes no whole-text/raw-section accessor"
@@ -30,7 +30,7 @@ fi
 # --- audit: none of this agent's own commands shell out to a privileged
 # platform report or a tool that returns sections beyond what they parse ---
 counter_liveness_commands="$(grep -n "Command::new" "$REPO_ROOT/src/network_tests/counter_liveness.rs")"
-if printf '%s' "$counter_liveness_commands" | grep -qE "system_profiler|wdutil|ioreg"; then
+if grep -qE "system_profiler|wdutil|ioreg" <<<"$counter_liveness_commands"; then
     fail "counter-liveness's netstat invocation requests no extra sections" "found a privileged-report tool"
 else
     pass "counter-liveness's netstat invocation requests no extra sections"

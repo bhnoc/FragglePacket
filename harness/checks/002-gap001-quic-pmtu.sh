@@ -14,7 +14,7 @@ check_ok "pmtu evidence unit tests pass" \
 if net_guard; then
     out="$("$BIN" quic 1.1.1.1 2>&1)"
 
-    if printf '%s' "$out" | grep -q 'size_8972_outcome = confirmed'; then
+    if grep -q 'size_8972_outcome = confirmed' <<<"$out"; then
         fail "8972-byte payload is never reported confirmed" "regression: send-only counted as success"
     else
         pass "8972-byte payload is never reported confirmed"
@@ -42,7 +42,7 @@ if net_guard; then
     fi
 
     # A confirmation must cite acknowledgement, not a successful send.
-    if printf '%s' "$out" | grep -q 'confirmed_pmtu_bytes'; then
+    if grep -q 'confirmed_pmtu_bytes' <<<"$out"; then
         check_contains "confirmation cites acknowledged stream data" "acknowledged" \
             printf '%s' "$out"
     else

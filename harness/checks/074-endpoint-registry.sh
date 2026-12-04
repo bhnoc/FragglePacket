@@ -68,7 +68,7 @@ fi
 
 # Client source ports held 5-tuples stable across ECMP hash buckets. Probing
 # them as listeners would be both wrong and rude.
-if printf '%s' "$allow" | grep -qE '"port": 4001[0-9]'; then
+if grep -qE '"port": 4001[0-9]' <<<"$allow"; then
     fail "client source ports never appear as listeners" "a 40010-40019 port is in the allowlist"
 else
     pass "client source ports never appear as listeners"

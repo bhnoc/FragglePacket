@@ -41,7 +41,7 @@ if net_guard; then
         --repeat-samples 1 --timeout-secs 8 --json 2>/dev/null | sed -n '/^{/,$p')"
     if [ -z "$out" ]; then
         skip "live site-ab redirect surfacing" "no output captured (network unavailable?)"
-    elif printf '%s' "$out" | grep -q "RedirectedRatherThanCompared"; then
+    elif grep -q "RedirectedRatherThanCompared" <<<"$out"; then
         pass "live run surfaces the control-side redirect rather than comparing a stub"
     else
         fail "live run surfaces the control-side redirect rather than comparing a stub" \

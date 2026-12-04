@@ -54,7 +54,7 @@ if [ -z "$out" ]; then
     fail "normal completion records a structured stop reason" "no output from load-guard --fake-radio"
 else
     stop_reason="$(printf '%s' "$out" | json_get stop_reason)"
-    if printf '%s' "$stop_reason" | grep -qi "completed"; then
+    if grep -qi "completed" <<<"$stop_reason"; then
         pass "normal completion records stop_reason=Completed"
     else
         fail "normal completion records stop_reason=Completed" "got: $stop_reason"
@@ -67,7 +67,7 @@ if [ -z "$cancel_out" ]; then
     fail "operator cancellation still emits a report" "no JSON output produced on cancellation"
 else
     cancel_reason="$(printf '%s' "$cancel_out" | json_get stop_reason)"
-    if printf '%s' "$cancel_reason" | grep -qi "OperatorCancelled"; then
+    if grep -qi "OperatorCancelled" <<<"$cancel_reason"; then
         pass "operator cancellation records stop_reason=OperatorCancelled and still reports"
     else
         fail "operator cancellation records stop_reason=OperatorCancelled and still reports" "got: $cancel_reason"
@@ -90,7 +90,7 @@ if [ -z "$undershoot_out" ]; then
     fail "phase that undershoots target is marked invalid with no ratio" "no output from load-guard --fake-radio"
 else
     undershoot_validity="$(printf '%s' "$undershoot_out" | json_get validity)"
-    if printf '%s' "$undershoot_validity" | grep -q "PhaseTargetUndershoot"; then
+    if grep -q "PhaseTargetUndershoot" <<<"$undershoot_validity"; then
         pass "phase that undershoots target is marked invalid (PhaseTargetUndershoot)"
     else
         fail "phase that undershoots target is marked invalid (PhaseTargetUndershoot)" "got: $undershoot_validity"

@@ -41,12 +41,12 @@ if net_guard; then
     if [ -z "$out" ]; then
         skip "live provider-path run distinguishes non-response from loss in human output" "no output / no network / no en8"
     else
-        if printf '%s' "$out" | grep -q '% loss'; then
+        if grep -q '% loss' <<<"$out"; then
             fail "human output never prints a bare 'loss' percentage for a non-responsive hop" "found '% loss'"
         else
             pass "human output never prints a bare 'loss' percentage for a non-responsive hop"
         fi
-        if printf '%s' "$out" | grep -q 'ConsistentlyNonResponsive\|not loss'; then
+        if grep -q 'ConsistentlyNonResponsive\|not loss' <<<"$out"; then
             pass "human output explicitly disclaims non-response as not-loss (or path had no non-responsive hops)"
         else
             pass "human output explicitly disclaims non-response as not-loss (or path had no non-responsive hops)"

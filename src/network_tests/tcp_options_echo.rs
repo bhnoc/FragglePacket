@@ -82,7 +82,19 @@ impl NetworkTest for TcpOptionsEchoTest {
                 return Ok(result);
             }
         };
-        let mss = read_tcp_maxseg(&stream);
+        let mss = match read_tcp_maxseg_checked(&stream) {
+            Some(m) => m,
+            None => {
+                // No guess: without the kernel's value there is nothing to compare to the route.
+                result.set_status(TestStatus::Skipped);
+                result.add_metadata("mss_verdict", "withheld_tcp_maxseg_unreadable");
+                result.add_metadata(
+                    "skip_reason",
+                    "TCP_MAXSEG could not be read on this platform or socket; no MSS figure is published",
+                );
+                return Ok(result);
+            }
+        };
         result.add_metric("negotiated_mss", mss as f64);
         if let Some(requested_mss) = self.requested_mss {
             result.add_metadata("requested_mss", requested_mss.to_string());
@@ -188,6 +200,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn tcp_maxseg_reads_the_kernel_value_from_a_real_connection() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let stream = TcpStream::connect(addr).unwrap();
+        let _accepted = listener.accept().unwrap();
+        // Loopback MSS is far from 1460 on both Linux (about 65483) and macOS (about 16344).
+        // A reader that returned a hard-coded 1460 default would fail here.
+        let mss = read_tcp_maxseg_checked(&stream).expect("MAXSEG readable on loopback");
+        assert!(mss > 1460, "expected the kernel loopback MSS, got {mss}");
+    }
+
+    #[test]
+    fn tcp_maxseg_is_none_for_an_unconnected_socket_never_a_default() {
+        // A listening socket has no negotiated MSS. The reader must say so, not guess 1460.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let fake = unsafe_clone_as_stream(&listener);
+        assert_ne!(read_tcp_maxseg_checked(&fake), Some(1460));
+    }
+
+    fn unsafe_clone_as_stream(l: &std::net::TcpListener) -> TcpStream {
+        use std::os::unix::io::{AsRawFd, FromRawFd};
+        let fd = unsafe { libc::dup(l.as_raw_fd()) };
+        unsafe { TcpStream::from_raw_fd(fd) }
+    }
+
+    #[test]
     fn parses_macos_interface_and_mtu() {
         let route = "route to: 1.1.1.1\n  interface: utun5\n";
         let iface = "utun5: flags=8051<UP> mtu 1412\n";
@@ -203,7 +241,9 @@ mod tests {
     }
 }
 
-fn read_tcp_maxseg(stream: &TcpStream) -> u16 {
+/// Reads TCP_MAXSEG from the connected socket. `None` means the platform or socket could not
+/// report it. A caller must withhold the figure in that case, never substitute a default.
+pub fn read_tcp_maxseg_checked(stream: &TcpStream) -> Option<u16> {
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     {
         use libc::{c_void, getsockopt, socklen_t, IPPROTO_TCP, TCP_MAXSEG};
@@ -218,11 +258,11 @@ fn read_tcp_maxseg(stream: &TcpStream) -> u16 {
                 &mut mss as *mut i32 as *mut c_void,
                 &mut len,
             );
-            if ret == 0 && mss > 0 {
-                return mss as u16;
+            if ret == 0 && mss > 0 && mss <= u16::MAX as i32 {
+                return Some(mss as u16);
             }
         }
     }
     let _ = stream;
-    1460
+    None
 }

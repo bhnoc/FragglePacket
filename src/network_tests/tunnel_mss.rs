@@ -7,7 +7,6 @@ use crate::framework::{NetworkTest, TestCategory, TestResult, TestStatus, Diagno
 use std::error::Error;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::time::Duration;
-use std::os::unix::io::AsRawFd;
 
 /// Known VPN/tunnel overhead values
 const OVERHEAD_WIREGUARD: u16 = 60;
@@ -97,8 +96,19 @@ impl NetworkTest for TunnelMssClampingTest {
             }
         };
 
-        // Read actual MSS from socket
-        let actual_mss = read_tcp_maxseg(&stream);
+        // Read actual MSS from socket. If the kernel cannot report it, withhold: assuming a
+        // standard 1460 would make every unreadable socket look like "no tunnel overhead".
+        let actual_mss = match crate::network_tests::tcp_options_echo::read_tcp_maxseg_checked(&stream) {
+            Some(m) => m,
+            None => {
+                result.set_status(TestStatus::Skipped);
+                result.add_metadata(
+                    "skip_reason",
+                    "TCP_MAXSEG could not be read on this platform or socket; tunnel overhead is not estimated",
+                );
+                return Ok(result);
+            }
+        };
         result.add_metric("tcp_mss", actual_mss as f64);
         result.add_metadata("port", self.port.to_string());
 
@@ -203,35 +213,6 @@ impl NetworkTest for TunnelMssClampingTest {
     fn estimated_duration(&self) -> u64 {
         self.timeout_secs + 2
     }
-}
-
-/// Read TCP_MAXSEG socket option to get actual negotiated MSS
-fn read_tcp_maxseg(stream: &TcpStream) -> u16 {
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
-    {
-        use libc::{getsockopt, socklen_t, c_void, IPPROTO_TCP, TCP_MAXSEG};
-
-        let fd = stream.as_raw_fd();
-        let mut mss: i32 = 0;
-        let mut len: socklen_t = std::mem::size_of::<i32>() as socklen_t;
-
-        unsafe {
-            let ret = getsockopt(
-                fd,
-                IPPROTO_TCP,
-                TCP_MAXSEG,
-                &mut mss as *mut i32 as *mut c_void,
-                &mut len,
-            );
-
-            if ret == 0 && mss > 0 {
-                return mss as u16;
-            }
-        }
-    }
-
-    // Fallback: assume standard MSS
-    1460
 }
 
 /// Identify tunnel type based on effective MTU

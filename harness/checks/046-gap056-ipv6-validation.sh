@@ -37,17 +37,17 @@ if net_guard; then
         for layer in link_local_address global_address router_advertisement dhcpv6 \
                      default_route neighbor_discovery dns_aaaa native_reachability \
                      nat64_prefix dns64; do
-            if printf '%s' "$out" | grep -q "$layer"; then
+            if grep -q "$layer" <<<"$out"; then
                 :
             else
                 fail "every IPv6 layer is reported separately" "missing layer: $layer"
                 break
             fi
         done
-        printf '%s' "$out" | grep -q "nat64_prefix" && pass "every IPv6 layer is reported separately"
+        grep -q "nat64_prefix" <<<"$out" && pass "every IPv6 layer is reported separately"
 
         # IPv4 and IPv6 verdicts must be distinct lines, never one blended claim.
-        if printf '%s' "$out" | grep -q '^  IPv4:' && printf '%s' "$out" | grep -q '^  IPv6:'; then
+        if grep -q '^  IPv4:' <<<"$out" && grep -q '^  IPv6:' <<<"$out"; then
             pass "IPv4 and IPv6 verdicts are reported separately"
         else
             fail "IPv4 and IPv6 verdicts are reported separately" "one or both verdict lines absent"
@@ -56,7 +56,7 @@ if net_guard; then
         # A privileged check that could not run must not appear in the failing
         # list. On this host the RA check is exactly that case.
         v6line="$(printf '%s' "$out" | grep '^  IPv6:' || true)"
-        if printf '%s' "$v6line" | grep -q 'router_advertisement'; then
+        if grep -q 'router_advertisement' <<<"$v6line"; then
             fail "an unrunnable privileged check is not blamed on the network" \
                 "router_advertisement appears in the failing-layer list despite being unavailable"
         else
@@ -64,7 +64,7 @@ if net_guard; then
         fi
 
         # An unavailable check must state what privilege it needed.
-        if printf '%s' "$out" | grep -q 'unavailable'; then
+        if grep -q 'unavailable' <<<"$out"; then
             check_contains "an unavailable layer names its required privilege" "requires:" \
                 printf '%s' "$out"
         else

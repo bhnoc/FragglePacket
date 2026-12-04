@@ -75,7 +75,7 @@ else
         bash -c 'printf "%s" "$1"' _ "$stale_out"
 
     # The figure must be absent, not rendered as a percentage.
-    if printf '%s' "$stale_out" | grep -qE '[0-9]+\.[0-9]% of PHY'; then
+    if grep -qE '[0-9]+\.[0-9]% of PHY' <<<"$stale_out"; then
         fail "a stale run prints no PHY percentage" "a percentage was printed from a stale denominator"
     else
         pass "a stale run prints no PHY percentage"
@@ -107,7 +107,7 @@ JSON
 fresh_out="$("$BIN" phy-normalized --measurements-file "$fr_dir/fresh.json" 2>&1 || true)"
 if [ -z "$fresh_out" ]; then
     skip "a fresh run still reports its PHY fraction" "no output"
-elif printf '%s' "$fresh_out" | grep -qE '% of PHY'; then
+elif grep -qE '% of PHY' <<<"$fresh_out"; then
     pass "a fresh run still reports its PHY fraction"
 else
     fail "a fresh run still reports its PHY fraction" \
@@ -129,7 +129,7 @@ JSON
 untimed_out="$("$BIN" phy-normalized --measurements-file "$fr_dir/untimed.json" 2>&1 || true)"
 if [ -z "$untimed_out" ]; then
     skip "an untimed measurement is still normalized" "no output"
-elif printf '%s' "$untimed_out" | grep -qE '% of PHY'; then
+elif grep -qE '% of PHY' <<<"$untimed_out"; then
     pass "an untimed measurement is still normalized"
 else
     fail "an untimed measurement is still normalized" \

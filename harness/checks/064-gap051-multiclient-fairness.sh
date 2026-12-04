@@ -56,7 +56,7 @@ print(json.dumps(cur))
 # --- missing descriptor B: refused, names what's missing ---
 missing_out="$("$BIN" multiclient-fairness --inject-fixture missing-b --json 2>/dev/null | sed -n '/^{/,$p')"
 missing_verdict="$(printf '%s' "$missing_out" | json_get verdict.Refused.reason)"
-if printf '%s' "$missing_verdict" | grep -q "role descriptor B"; then
+if grep -q "role descriptor B" <<<"$missing_verdict"; then
     pass "a missing second role descriptor is refused, naming what's missing"
 else
     fail "a missing second role descriptor is refused, naming what's missing" "got: $missing_verdict"
@@ -67,7 +67,7 @@ check_contains "human output states REFUSED for a missing descriptor" "REFUSED" 
 # --- both descriptors present but non-overlapping windows: refused ---
 no_overlap_out="$("$BIN" multiclient-fairness --inject-fixture no-overlap --json 2>/dev/null | sed -n '/^{/,$p')"
 no_overlap_verdict="$(printf '%s' "$no_overlap_out" | json_get verdict.Refused.reason)"
-if printf '%s' "$no_overlap_verdict" | grep -q "do not overlap"; then
+if grep -q "do not overlap" <<<"$no_overlap_verdict"; then
     pass "two descriptors with non-overlapping phase windows are refused (GAP-072's core requirement)"
 else
     fail "non-overlapping phase windows are refused" "got: $no_overlap_verdict"
@@ -82,7 +82,7 @@ else
     fail "overlapping phase windows yield a Comparable verdict" "got: $shared_out"
 fi
 shared_listeners="$(printf '%s' "$shared_out" | json_get verdict.Comparable.shared_listeners)"
-if printf '%s' "$shared_listeners" | grep -q "s:5202"; then
+if grep -q "s:5202" <<<"$shared_listeners"; then
     pass "a shared listener endpoint between the two roles is flagged as a confound"
 else
     fail "a shared listener endpoint is flagged as a confound" "got: $shared_listeners"

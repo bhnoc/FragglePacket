@@ -232,12 +232,7 @@ pub fn run_dscp_sweep(config: &DscpSweepConfig) -> DscpSweepReport {
                 } else {
                     100.0
                 };
-                let lat_m = if !rtts.is_empty() {
-                    let mean_lat = rtts.iter().sum::<f64>() / rtts.len() as f64;
-                    GatedMetric::available(mean_lat)
-                } else {
-                    GatedMetric::withheld("no replies received for DSCP class")
-                };
+                let lat_m = class_latency(&rtts);
                 (GatedMetric::available(loss), lat_m)
             }
         };
@@ -292,6 +287,16 @@ pub fn run_dscp_sweep(config: &DscpSweepConfig) -> DscpSweepReport {
     }
 }
 
+/// Mean reply latency for one DSCP class, or withheld when no reply arrived.
+/// Pure so the "no reply is never 0.0 ms" rule is tested on exactly this input.
+pub fn class_latency(rtts: &[f64]) -> GatedMetric<f64> {
+    if rtts.is_empty() {
+        GatedMetric::withheld("no replies received for DSCP class")
+    } else {
+        GatedMetric::available(rtts.iter().sum::<f64>() / rtts.len() as f64)
+    }
+}
+
 fn make_refusal(target: &str, reason: &str) -> DscpSweepReport {
     DscpSweepReport {
         status: "refused".to_string(),
@@ -310,6 +315,21 @@ fn make_refusal(target: &str, reason: &str) -> DscpSweepReport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn class_latency_is_withheld_for_no_replies_and_never_zero() {
+        // This is the exact input that used to be published as 0.0 ms.
+        let none = class_latency(&[]);
+        assert!(none.is_withheld(), "no replies must withhold latency");
+        assert_ne!(none.value, Some(0.0));
+        assert!(none.reason.as_deref().unwrap_or("").contains("no replies"));
+    }
+
+    #[test]
+    fn class_latency_is_the_mean_when_replies_exist() {
+        let m = class_latency(&[1.0, 2.0, 3.0]);
+        assert_eq!(m.value, Some(2.0));
+    }
 
     #[test]
     fn dscp_sweep_loopback_proves_survival() {

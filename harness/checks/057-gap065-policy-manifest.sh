@@ -74,7 +74,7 @@ check_ok "cargo test: operator report carries hostname and port" \
 
 attendee_out="$(pm_json --manifest-file "$fixture" --timeout-secs 1 --attendee-facing)"
 if [ -n "$attendee_out" ]; then
-    if printf '%s' "$attendee_out" | grep -q "127.0.0.1"; then
+    if grep -q "127.0.0.1" <<<"$attendee_out"; then
         fail "attendee-facing CLI output contains no manifest hostname" "found 127.0.0.1 in attendee-facing JSON"
     else
         pass "attendee-facing CLI output contains no manifest hostname"

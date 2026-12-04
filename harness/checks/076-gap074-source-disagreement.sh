@@ -75,7 +75,7 @@ else
 
     # Both values must appear: "they disagree" without the numbers is not
     # actionable.
-    if printf '%s' "$dis_out" | grep -q "160" && printf '%s' "$dis_out" | grep -q "80"; then
+    if grep -q "160" <<<"$dis_out" && grep -q "80" <<<"$dis_out"; then
         pass "the disagreement names both the advertised and negotiated values"
     else
         fail "the disagreement names both the advertised and negotiated values" \
@@ -87,7 +87,7 @@ else
 
     # "6 GHz" vs "6GHz" is formatting, not a fault. A gate that fires on this
     # would be noise and would train operators to ignore the real ones.
-    if printf '%s' "$dis_out" | grep -qi "band: AP advertises"; then
+    if grep -qi "band: AP advertises" <<<"$dis_out"; then
         fail "matching bands differing only in spacing are not flagged" \
             "reported a band disagreement between '6 GHz' and '6GHz'"
     else
@@ -118,7 +118,7 @@ JSON
 agree_out="$("$BIN" ap-compat-matrix --ingest-cells "$dis_dir/agree.json" 2>&1)"
 if [ -z "$agree_out" ]; then
     skip "an agreeing cell reports no disagreement" "no output"
-elif printf '%s' "$agree_out" | grep -q "source disagreement"; then
+elif grep -q "source disagreement" <<<"$agree_out"; then
     fail "an agreeing cell reports no disagreement" "flagged a disagreement where both sources match"
 else
     pass "an agreeing cell reports no disagreement"

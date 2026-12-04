@@ -67,7 +67,7 @@ if [ -z "$ks_out" ]; then
     skip "an all-unreachable run refuses a verdict" "no output"
 else
     # Must NOT claim a pass off zero characterized targets.
-    if printf '%s' "$ks_out" | grep -qE '^\s+PASS '; then
+    if grep -qE '^\s+PASS ' <<<"$ks_out"; then
         fail "an all-unreachable run refuses a verdict" \
             "printed PASS with no target characterized"
     else
@@ -78,7 +78,7 @@ else
         bash -c 'printf "%s" "$1"' _ "$ks_out"
 
     # The artifact must state what was missing, not merely omit it.
-    if printf '%s' "$ks_out" | grep -qiE "did not answer|not attempted|of 5 characterized"; then
+    if grep -qiE "did not answer|not attempted|of 5 characterized" <<<"$ks_out"; then
         pass "the run states how many targets went uncharacterized"
     else
         fail "the run states how many targets went uncharacterized" \
@@ -86,7 +86,7 @@ else
     fi
 
     # A percentage that would read as network-wide health must not stand alone.
-    if printf '%s' "$ks_out" | grep -qE 'No MTU changes needed'; then
+    if grep -qE 'No MTU changes needed' <<<"$ks_out"; then
         fail "an unreachable run never recommends keeping the current MTU" \
             "recommended no change despite measuring nothing"
     else

@@ -47,7 +47,7 @@ if net_guard; then
     gw="$(ipconfig getoption en0 router 2>/dev/null)"
     if [ -n "$gw" ]; then
         gout="$("$BIN" gateway-bracket --gateway "$gw" --interface en0 --phase-duration-secs 1 2>&1)"
-        if printf '%s' "$gout" | grep -E 'loss=[0-9]+\.[0-9]+%' | grep -qvE 'synthetic|demo|simulated'; then
+        if grep -E 'loss=[0-9]+ <<<"$gout"\.[0-9]+%' | grep -qvE 'synthetic|demo|simulated'; then
             fail "synthetic-load loss carries its source inline" \
                 "a loss percentage appears with no synthetic marker on the same line"
         else
@@ -68,7 +68,7 @@ noecho="$("$BIN" burst-analysis --interface lo0 --target 127.0.0.1 --port 1 \
     --count 5 --rate-pps 5 --maintenance 2>&1 || true)"
 if [ -z "$noecho" ]; then
     skip "unmeasurable jitter reads unavailable, not zero" "no output"
-elif printf '%s' "$noecho" | grep -qE 'jitter: mean=0(\.0+)? '; then
+elif grep -qE 'jitter: mean=0(\.0+)? ' <<<"$noecho"; then
     fail "unmeasurable jitter reads unavailable, not zero" "zero printed where nothing was measured"
 else
     pass "unmeasurable jitter reads unavailable, not zero"

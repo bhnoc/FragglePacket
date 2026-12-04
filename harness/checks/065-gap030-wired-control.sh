@@ -50,7 +50,7 @@ print(json.dumps(cur))
 #     attribution, exactly reproducing the field evidence's own shape ---
 diff_out="$("$BIN" wired-control --inject-fixture different-egress --json 2>/dev/null | sed -n '/^{/,$p')"
 diff_reason="$(printf '%s' "$diff_out" | json_get attribution.Withheld.reason)"
-if printf '%s' "$diff_reason" | grep -q "different public egress identities"; then
+if grep -q "different public egress identities" <<<"$diff_reason"; then
     pass "attribution is withheld when wired and Wi-Fi used different egress identities"
 else
     fail "attribution is withheld on different egress identities" "got: $diff_reason"
@@ -88,7 +88,7 @@ fi
 # --- missing egress: withheld, naming the reason ---
 missing_out="$("$BIN" wired-control --inject-fixture missing-egress --json 2>/dev/null | sed -n '/^{/,$p')"
 missing_reason="$(printf '%s' "$missing_out" | json_get attribution.Withheld.reason)"
-if printf '%s' "$missing_reason" | grep -q "not sampled"; then
+if grep -q "not sampled" <<<"$missing_reason"; then
     pass "attribution is withheld when egress identity was never sampled on one side"
 else
     fail "attribution is withheld when egress identity was never sampled" "got: $missing_reason"
@@ -98,7 +98,7 @@ fi
 #     with nothing else supplied) ---
 empty_out="$("$BIN" wired-control --json 2>/dev/null | sed -n '/^{/,$p')"
 empty_reason="$(printf '%s' "$empty_out" | json_get attribution.Withheld.reason)"
-if printf '%s' "$empty_reason" | grep -q "loss_pct missing"; then
+if grep -q "loss_pct missing" <<<"$empty_reason"; then
     pass "attribution is withheld when no loss data was supplied at all, naming that reason"
 else
     fail "attribution is withheld with no loss data supplied" "got: $empty_reason"

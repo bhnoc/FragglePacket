@@ -88,7 +88,7 @@ if net_guard; then
     real_out="$WORK_DIR/gap007-real.pcap"
     rm -f "$real_out"
     real="$("$BIN" capture -i lo0 -o "$real_out" --duration-secs 2 --json 2>&1)"
-    if printf '%s' "$real" | grep -q "PrivilegeRequired\|re-run as:"; then
+    if grep -q "PrivilegeRequired\|re-run as:" <<<"$real"; then
         note "real capture on lo0 needs elevated privilege on this machine (expected without sudo): $(printf '%s' "$real" | tail -1)"
         pass "real tcpdump path correctly reports missing privilege instead of hanging or escalating"
     elif [ -f "$real_out" ]; then

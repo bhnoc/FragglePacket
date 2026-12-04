@@ -31,7 +31,7 @@ if [ -z "$out" ]; then
     fail "roamed run's validity verdict reports Roamed" "no output from load-guard --fake-radio"
 else
     validity="$(printf '%s' "$out" | json_get validity)"
-    if printf '%s' "$validity" | grep -q "Roamed"; then
+    if grep -q "Roamed" <<<"$validity"; then
         pass "roamed run's validity verdict reports Roamed"
     else
         fail "roamed run's validity verdict reports Roamed" "got: $validity"
@@ -72,7 +72,7 @@ if [ -z "$valid_out" ]; then
 else
     valid_validity="$(printf '%s' "$valid_out" | json_get validity)"
     valid_derived="$(printf '%s' "$valid_out" | json_get derived)"
-    if printf '%s' "$valid_validity" | grep -q "SyntheticRadioSource" && [ "$valid_derived" = "null" ]; then
+    if grep -q "SyntheticRadioSource" <<<"$valid_validity" && [ "$valid_derived" = "null" ]; then
         pass "synthetic run with no injected change is still invalidated (SyntheticRadioSource), no ratio"
     else
         fail "synthetic run with no injected change is still invalidated (SyntheticRadioSource), no ratio" \

@@ -114,7 +114,7 @@ check_lacks "a non-tunnel interface produces no tunnel warning" \
 #     touches no radio/BSSID data, but the policy is blanket) ---
 mac_pattern='([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}'
 combined="$all_ok_out$all_fail_out$one_bad_out$rebind_out"
-if printf '%s' "$combined" | grep -Eq "$mac_pattern"; then
+if grep -Eq "$mac_pattern" <<<"$combined"; then
     fail "ecmp-nat JSON output carries no MAC-shaped string" "found a MAC-shaped token"
 else
     pass "ecmp-nat JSON output carries no MAC-shaped string"

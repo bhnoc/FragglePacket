@@ -177,7 +177,7 @@ if [ -z "$real_out" ]; then
     fail "a real (non-fixture) run produces a JSON report" "no output"
 else
     pass "a real (non-fixture) run produces a JSON report"
-    if printf '%s' "$real_out" | grep -Eq "$name_pattern"; then
+    if grep -Eq "$name_pattern" <<<"$real_out"; then
         fail "the real run's output carries no name-shaped token" "found a name-shaped token"
     else
         pass "the real run's output carries no name-shaped token"

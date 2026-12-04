@@ -203,14 +203,22 @@ impl NetworkTest for TcpMtuTest {
         
         // TCP connect to get MSS from handshake
         match TcpStream::connect_timeout(&addr, Duration::from_secs(5)) {
-            Ok(_stream) => {
-                // Estimate MTU from TCP connection
-                // Note: Would need socket options to get actual MSS
-                // For now, assume successful connection means at least 536 MSS
-                let estimated_mtu = 1460 + 40; // MSS + headers
-                
-                result.add_metric("estimated_mtu", estimated_mtu as f64);
-                result.add_metric("tcp_mss", 1460.0);
+            Ok(stream) => {
+                // Read the kernel's negotiated MSS for this connection. If the platform
+                // cannot report it, publish nothing: a guessed 1460 would look measured.
+                match crate::network_tests::tcp_options_echo::read_tcp_maxseg_checked(&stream) {
+                    Some(mss) => {
+                        result.add_metric("tcp_mss", mss as f64);
+                        result.add_metric("estimated_mtu", (mss as u32 + 40) as f64);
+                        result.add_metadata("mss_source", "getsockopt(TCP_MAXSEG)");
+                    }
+                    None => {
+                        result.add_metadata(
+                            "tcp_mss_withheld",
+                            "TCP_MAXSEG could not be read on this platform or socket; no MSS or MTU estimate is published",
+                        );
+                    }
+                }
                 result.add_metadata("method", "TCP connection");
                 result.add_metadata("port", self.port.to_string());
                 result.set_status(TestStatus::Success);

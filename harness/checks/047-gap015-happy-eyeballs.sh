@@ -23,9 +23,9 @@ if net_guard; then
         # The regression: a delay printed as 0.00ms when only one family
         # connected would read as "fallback was instant" rather than "there was
         # no fallback to measure".
-        if printf '%s' "$out" | grep -q 'measured fallback delta: 0\.00ms'; then
+        if grep -q 'measured fallback delta: 0\.00ms' <<<"$out"; then
             v6="$(printf '%s' "$out" | grep 'v6 connect:' || true)"
-            if printf '%s' "$v6" | grep -q 'unavailable'; then
+            if grep -q 'unavailable' <<<"$v6"; then
                 fail "fallback delta is not fabricated when a family did not connect" \
                     "0.00ms reported despite IPv6 never connecting"
             else
@@ -36,7 +36,7 @@ if net_guard; then
         fi
 
         # An unmeasurable delta must say so, and say why.
-        if printf '%s' "$out" | grep -q 'v6 connect: unavailable'; then
+        if grep -q 'v6 connect: unavailable' <<<"$out"; then
             check_contains "an unmeasurable delta explains itself" "only one family was attempted" \
                 printf '%s' "$out"
             check_lacks "an unmeasurable delta is not rendered as a number" \
@@ -47,8 +47,8 @@ if net_guard; then
 
         # DNS offering a family that then fails to connect is the specific
         # user-visible case GAP-015 exists to surface.
-        if printf '%s' "$out" | grep -q 'v6_offered=true' && \
-           printf '%s' "$out" | grep -q 'v6 connect: unavailable'; then
+        if grep -q 'v6_offered=true' <<<"$out" && \
+           grep -q 'v6 connect: unavailable' <<<"$out"; then
             check_contains "a family-specific failure is called out" "family-specific failure" \
                 printf '%s' "$out"
         else
