@@ -88,7 +88,7 @@ pub struct PmtuEvidence {
 /// Pure decision function evaluating path MTU sweep results.
 /// Returns (largest_confirmed_payload, smallest_unanswered_payload).
 pub fn decide_pmtu_evidence(sizes: &[SizeResult]) -> (Option<usize>, Option<usize>) {
-    let mut largest_confirmed = sizes
+    let largest_confirmed = sizes
         .iter()
         .filter(|s| s.outcome.is_path_evidence())
         .map(|s| s.size)
