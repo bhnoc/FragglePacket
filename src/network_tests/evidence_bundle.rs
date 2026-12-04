@@ -197,7 +197,11 @@ pub fn create_evidence_bundle_full(
         let mut signed = false;
         let mut backend_used = "minisign";
 
-        manifest.signature_status = "signed".to_string();
+        manifest.signature_status = if pubkey_path.is_some() {
+            "signed".to_string()
+        } else {
+            "unverified-signature".to_string()
+        };
         manifest.signer_backend = Some("minisign".to_string());
         write_manifest(&manifest)?;
 
@@ -209,13 +213,21 @@ pub fn create_evidence_bundle_full(
             .arg("-x").arg(&minisig_out)
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped())
             .spawn();
 
-        if let Ok(c) = child {
+        let mut stderr_str = String::new();
+        if let Ok(mut c) = child {
+            let mut stderr = c.stderr.take();
             if let Ok(true) = run_with_timeout(c, 5) {
                 if minisig_out.exists() {
                     signed = true;
+                }
+            }
+            if !signed {
+                if let Some(mut err) = stderr {
+                    use std::io::Read;
+                    let _ = err.read_to_string(&mut stderr_str);
                 }
             }
         }
@@ -233,13 +245,20 @@ pub fn create_evidence_bundle_full(
                 .arg(&manifest_path)
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
+                .stderr(std::process::Stdio::piped())
                 .spawn();
 
-            if let Ok(c) = child2 {
+            if let Ok(mut c) = child2 {
+                let mut stderr = c.stderr.take();
                 if let Ok(true) = run_with_timeout(c, 5) {
                     if sig_out.exists() {
                         signed = true;
+                    }
+                }
+                if !signed {
+                    if let Some(mut err) = stderr {
+                        use std::io::Read;
+                        let _ = err.read_to_string(&mut stderr_str);
                     }
                 }
             }
@@ -263,15 +282,20 @@ pub fn create_evidence_bundle_full(
                 }
             } else {
                 signature_status = "unverified-signature".to_string();
-                manifest.signature_status = "unverified-signature".to_string();
-                write_manifest(&manifest)?;
+                // We already set "unverified-signature" in manifest! So no write_manifest.
                 signature_note = Some(format!("Manifest signed with external {} key (unverified, no --pubkey supplied)", backend_used));
             }
         } else {
             manifest.signature_status = "unsigned".to_string();
             manifest.signer_backend = None;
             let _ = write_manifest(&manifest);
-            return Err("External signing failed or timed out".to_string());
+            if stderr_str.contains("passphrase") || stderr_str.contains("password") {
+                return Err(format!("External signing failed: key requires a passphrase, which is not supported. Stderr: {}", stderr_str.trim()));
+            } else if !stderr_str.is_empty() {
+                return Err(format!("External signing failed or timed out. Stderr: {}", stderr_str.trim()));
+            } else {
+                return Err("External signing failed or timed out".to_string());
+            }
         }
     } else {
         manifest.signature_status = "unsigned".to_string();
@@ -293,48 +317,6 @@ pub fn create_evidence_bundle_full(
         files: bundle_entries,
         signature_note,
     })
-}
-
-pub fn attempt_external_sign(manifest_path: &Path, key_path: &Path) -> Result<String, String> {
-    let minisig_out = manifest_path.with_file_name("manifest.json.minisig");
-    let child = Command::new("minisign")
-        .arg("-S")
-        .arg("-s").arg(key_path)
-        .arg("-m").arg(manifest_path)
-        .arg("-x").arg(&minisig_out)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn();
-
-    if let Ok(c) = child {
-        if let Ok(true) = run_with_timeout(c, 5) {
-            if minisig_out.exists() {
-                return Ok("minisign".to_string());
-            }
-        }
-    }
-
-    let sig_out = manifest_path.with_file_name("manifest.json.sig");
-    let child2 = Command::new("ssh-keygen")
-        .arg("-Y").arg("sign")
-        .arg("-f").arg(key_path)
-        .arg("-n").arg("fraggle-evidence")
-        .arg(manifest_path)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn();
-
-    if let Ok(c) = child2 {
-        if let Ok(true) = run_with_timeout(c, 5) {
-            if sig_out.exists() {
-                return Ok("ssh-keygen".to_string());
-            }
-        }
-    }
-
-    Err("Neither minisign nor ssh-keygen succeeded in signing the manifest with the provided key".to_string())
 }
 
 pub static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -431,10 +413,14 @@ mod tests {
         let fake_minisign = fake_bin_dir.join("minisign");
         let script = r#"#!/bin/sh
 is_verify=0
+has_sign=0
 target=""
 while [ "$#" -gt 0 ]; do
     if [ "$1" = "-V" ]; then
         is_verify=1
+        shift
+    elif [ "$1" = "-S" ]; then
+        has_sign=1
         shift
     elif [ "$1" = "-x" ]; then
         target="$2"
@@ -445,6 +431,10 @@ while [ "$#" -gt 0 ]; do
 done
 
 if [ "$is_verify" -eq 1 ]; then
+    exit 1
+fi
+
+if [ "$has_sign" -eq 0 ]; then
     exit 1
 fi
 
@@ -506,23 +496,30 @@ exit 0
 
         // Create fake minisign script that sleeps for 30 seconds
         let fake_minisign = fake_bin_dir.join("minisign");
-        fs::write(&fake_minisign, "#!/bin/sh\nsleep 30\n").unwrap();
+        fs::write(&fake_minisign, "#!/bin/sh\nexec sleep 30\n").unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(&fake_minisign, fs::Permissions::from_mode(0o755)).unwrap();
         }
 
-        let dummy_manifest = test_dir.join("manifest.json");
-        fs::write(&dummy_manifest, b"{}").unwrap();
-        let dummy_key = test_dir.join("dummy.key");
-        fs::write(&dummy_key, b"dummy-key").unwrap();
+        let file1 = test_dir.join("result.json");
+        fs::write(&file1, r#"{"test": 1}"#).unwrap();
+        let key_file = test_dir.join("key.sec");
+        fs::write(&key_file, b"secret").unwrap();
+        let bundle_dir = test_dir.join("bundle");
 
         let prev_path = std::env::var("PATH").unwrap_or_default();
         std::env::set_var("PATH", format!("{}:{}", fake_bin_dir.display(), prev_path));
 
         let start = Instant::now();
-        let res = attempt_external_sign(&dummy_manifest, &dummy_key);
+        let res = create_evidence_bundle_full(
+            &[file1],
+            &bundle_dir,
+            Some(&key_file),
+            None,
+            None,
+        );
         let elapsed = start.elapsed();
 
         std::env::set_var("PATH", prev_path);
@@ -530,6 +527,48 @@ exit 0
         assert!(res.is_err(), "Hung binary must fail or time out");
         assert!(elapsed >= std::time::Duration::from_secs(5), "Must enforce 5s timeout");
         assert!(elapsed < std::time::Duration::from_secs(10), "Must be killed after 5s");
+
+        let _ = fs::remove_dir_all(&test_dir);
+    }
+
+    #[test]
+    fn test_standin_binary_passphrase_error() {
+        let _guard = ENV_LOCK.lock().unwrap();
+        let test_dir = std::env::temp_dir().join(format!("fp-passphrase-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&test_dir);
+        let fake_bin_dir = test_dir.join("bin");
+        fs::create_dir_all(&fake_bin_dir).unwrap();
+
+        let fake_minisign = fake_bin_dir.join("minisign");
+        fs::write(&fake_minisign, "#!/bin/sh\necho 'Please enter passphrase:' >&2\nexit 1\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&fake_minisign, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+
+        let file1 = test_dir.join("result.json");
+        fs::write(&file1, r#"{"test": 1}"#).unwrap();
+        let key_file = test_dir.join("key.sec");
+        fs::write(&key_file, b"secret").unwrap();
+        let bundle_dir = test_dir.join("bundle");
+
+        let prev_path = std::env::var("PATH").unwrap_or_default();
+        std::env::set_var("PATH", format!("{}:{}", fake_bin_dir.display(), prev_path));
+
+        let res = create_evidence_bundle_full(
+            &[file1],
+            &bundle_dir,
+            Some(&key_file),
+            None,
+            None,
+        );
+
+        std::env::set_var("PATH", prev_path);
+
+        assert!(res.is_err());
+        let err_msg = res.unwrap_err();
+        assert!(err_msg.contains("requires a passphrase"), "Must contain clear error message for passphrase, got: {}", err_msg);
 
         let _ = fs::remove_dir_all(&test_dir);
     }
