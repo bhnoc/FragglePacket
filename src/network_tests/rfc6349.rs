@@ -617,13 +617,26 @@ mod tests {
         };
         let report = run_rfc6349_suite(&config);
         assert_eq!(report.status, "ok");
+        // BDP needs only the baseline RTT and the declared bottleneck, so it is deterministic.
         assert!(report.bdp_bytes.is_available());
-        assert!(report.buffer_delay_pct.is_available());
-        assert!(report.transfer_time_ratio.is_available());
         assert_eq!(report.bottleneck_source, "declared");
         assert!(report.baseline_samples_count > 0);
-        assert!(report.loaded_samples_count > 0);
         assert!(report.bdp_samples_count > 0);
+        // Loaded RTT is sampled WHILE the transfer runs, so on a slow or busy host a 1 s loopback
+        // transfer can finish with zero samples. That is a correct withhold, not a failure. The
+        // contract tested here: either the figure is available WITH samples behind it, or it is
+        // withheld with a reason; never available with zero samples. The available path with
+        // known samples is covered deterministically by the pure-helper tests below.
+        for (name, avail, withheld, n) in [
+            ("buffer_delay", report.buffer_delay_pct.is_available(), report.buffer_delay_pct.is_withheld(), report.loaded_samples_count),
+            ("transfer_time_ratio", report.transfer_time_ratio.is_available(), report.transfer_time_ratio.is_withheld(), report.transfer_time_ratio_samples_count),
+        ] {
+            assert!(avail ^ withheld, "{name}: must be exactly one of available/withheld");
+            if avail {
+                assert!(n > 0, "{name}: available with zero samples behind it");
+            }
+        }
+        assert_eq!(report.loaded_samples_count > 0, report.buffer_delay_pct.is_available());
     }
 
     #[test]
