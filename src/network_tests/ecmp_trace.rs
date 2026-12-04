@@ -753,7 +753,8 @@ fn synthesize_report(
             ));
         }
 
-        if !losses.is_empty() && losses.len() < buckets {
+        let probed_at_hop: BTreeSet<usize> = hops_outcomes.iter().map(|o| o.bucket).collect();
+        if !losses.is_empty() && losses.len() < probed_at_hop.len() {
             findings.push(format!(
                 "Hop {}: Hash-polarized loss detected on bucket(s) {:?}",
                 h, losses
@@ -797,11 +798,19 @@ fn synthesize_report(
         });
     }
 
-    if !faulty_buckets.is_empty() && faulty_buckets.len() < buckets {
+    let probed_buckets = bucket_map.len();
+    if probed_buckets < buckets {
         findings.push(format!(
-            "Bimodal ECMP polarization fault: bucket(s) {:?} experience packet loss while other buckets forward cleanly",
+            "Only {probed_buckets} of {buckets} flow buckets were probed before the probe or time budget ran out; cross-bucket comparison is withheld for the rest"
+        ));
+    }
+    if !faulty_buckets.is_empty() && faulty_buckets.len() < probed_buckets {
+        findings.push(format!(
+            "Bimodal ECMP polarization fault: bucket(s) {:?} experience packet loss while other probed buckets forward cleanly",
             faulty_buckets
         ));
+    } else if !faulty_buckets.is_empty() && probed_buckets >= 2 {
+        findings.push("Loss on every probed bucket: this is a path-wide loss or filter, not ECMP polarization".to_string());
     } else if faulty_buckets.is_empty() && !divergent_hops.is_empty() {
         findings.push("Clean multipath: all ECMP paths forward without packet loss".to_string());
     }
@@ -812,7 +821,7 @@ fn synthesize_report(
         refusal_reason: None,
         target: target.to_string(),
         probes_sent,
-        buckets_probed: buckets,
+        buckets_probed: probed_buckets,
         divergent_hops,
         faulty_buckets,
         hop_analysis,
@@ -884,6 +893,40 @@ mod tests {
                 },
             ],
         }
+    }
+
+    fn outcome(hop: u8, bucket: usize, ip: Option<&str>) -> HopProbeOutcome {
+        HopProbeOutcome {
+            hop,
+            bucket,
+            bucket_key: format!("sport:{}", 33434 + bucket),
+            source_port: 33434 + bucket as u16,
+            icmp_id: None,
+            responsive_ip: ip.map(String::from),
+            rtt_ms: ip.map(|_| 1.0),
+            loss: ip.is_none(),
+        }
+    }
+
+    #[test]
+    fn one_probed_bucket_with_loss_is_not_called_polarization() {
+        let r = synthesize_report("t", 3, 4, vec![outcome(1, 0, None), outcome(2, 0, None)], 30);
+        assert!(!r.findings.iter().any(|f| f.contains("Bimodal") || f.contains("Hash-polarized")), "{:?}", r.findings);
+        assert!(r.findings.iter().any(|f| f.contains("Only 1 of 4")), "{:?}", r.findings);
+        assert_eq!(r.buckets_probed, 1);
+    }
+
+    #[test]
+    fn loss_on_every_probed_bucket_is_path_wide_not_polarized() {
+        let r = synthesize_report("t", 4, 2, vec![outcome(1, 0, None), outcome(1, 1, None)], 30);
+        assert!(!r.findings.iter().any(|f| f.contains("Bimodal")), "{:?}", r.findings);
+        assert!(r.findings.iter().any(|f| f.contains("path-wide")), "{:?}", r.findings);
+    }
+
+    #[test]
+    fn loss_on_one_of_two_probed_buckets_is_polarized() {
+        let r = synthesize_report("t", 4, 2, vec![outcome(1, 0, Some("10.0.0.1")), outcome(1, 1, None)], 30);
+        assert!(r.findings.iter().any(|f| f.contains("Bimodal")), "{:?}", r.findings);
     }
 
     #[test]

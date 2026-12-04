@@ -628,9 +628,35 @@ pub fn run_perf_responder(config: &PerfResponderConfig) -> PerfResponderReport {
     let start = Instant::now();
     let max_dur = config.duration_secs.map(Duration::from_secs).unwrap_or(Duration::from_secs(3600));
     let mut udp_count = 0;
-    let mut tcp_count = 0;
     let mut buf = [0u8; 65535];
     let udp_fd = udp_socket.as_raw_fd();
+
+    // TCP is served from its own thread. A single loop that blocks on the UDP read timeout
+    // delays every TCP echo by up to that timeout, which inflates any RTT measured against it.
+    let tcp_stop = Arc::new(AtomicBool::new(false));
+    let tcp_stop_thread = Arc::clone(&tcp_stop);
+    let tcp_handle = thread::spawn(move || {
+        let mut tcp_count = 0usize;
+        while !tcp_stop_thread.load(Ordering::Relaxed) {
+            match tcp_listener.accept() {
+                Ok((mut stream, _)) => {
+                    let _ = stream.set_nonblocking(false);
+                    let _ = stream.set_nodelay(true);
+                    let _ = stream.set_read_timeout(Some(Duration::from_millis(1000)));
+                    let _ = stream.set_write_timeout(Some(Duration::from_millis(1000)));
+                    thread::spawn(move || {
+                        handle_tcp_connection(&mut stream);
+                    });
+                    tcp_count += 1;
+                }
+                Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    thread::sleep(Duration::from_micros(200));
+                }
+                Err(_) => break,
+            }
+        }
+        tcp_count
+    });
 
     while start.elapsed() < max_dur {
         if let Some(max_p) = config.max_packets {
@@ -639,7 +665,6 @@ pub fn run_perf_responder(config: &PerfResponderConfig) -> PerfResponderReport {
             }
         }
 
-        // UDP poll
         match recv_udp_with_tos(udp_fd, &mut buf) {
             Ok((len, src, observed_dscp)) => {
                 handle_udp_packet(&udp_socket, &buf[..len], src, observed_dscp);
@@ -648,25 +673,10 @@ pub fn run_perf_responder(config: &PerfResponderConfig) -> PerfResponderReport {
             Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {}
             Err(_) => break,
         }
-
-        // TCP poll
-        match tcp_listener.accept() {
-            Ok((mut stream, _)) => {
-                let _ = stream.set_nonblocking(false);
-                let _ = stream.set_nodelay(true);
-                let _ = stream.set_read_timeout(Some(Duration::from_millis(1000)));
-                let _ = stream.set_write_timeout(Some(Duration::from_millis(1000)));
-                thread::spawn(move || {
-                    handle_tcp_connection(&mut stream);
-                });
-                tcp_count += 1;
-            }
-            Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                thread::sleep(Duration::from_millis(1));
-            }
-            Err(_) => break,
-        }
     }
+
+    tcp_stop.store(true, Ordering::Relaxed);
+    let tcp_count = tcp_handle.join().unwrap_or(0);
 
     PerfResponderReport {
         status: "ok".to_string(),

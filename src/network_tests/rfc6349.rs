@@ -239,9 +239,12 @@ pub fn run_rfc6349_suite(config: &Rfc6349Config) -> Rfc6349Report {
     // Phase 1: Measure Baseline RTT over small TCP transactions (idle path)
     let mut baseline_rtts = Vec::new();
     for _ in 0..10 {
-        let t0 = Instant::now();
         if let Ok(mut stream) = TcpStream::connect_timeout(&target_addr, Duration::from_millis(1000)) {
             let _ = stream.set_nodelay(true);
+            let _ = stream.set_read_timeout(Some(Duration::from_millis(1000)));
+            // Time only the echo on the open connection: including connect() would count the
+            // handshake round trip as well and report about twice the path RTT.
+            let t0 = Instant::now();
             let _ = stream.write_all(b"PING\n");
             let mut buf = [0u8; 16];
             if stream.read(&mut buf).is_ok() {
@@ -325,11 +328,11 @@ pub fn run_rfc6349_suite(config: &Rfc6349Config) -> Rfc6349Report {
     let probe_handle = thread::spawn(move || {
         let mut samples = Vec::new();
         while !probe_stop_clone.load(Ordering::Relaxed) {
-            let t0 = Instant::now();
             if let Ok(mut s) = TcpStream::connect_timeout(&probe_target, Duration::from_millis(500)) {
                 let _ = s.set_nodelay(true);
                 let _ = s.set_read_timeout(Some(Duration::from_millis(500)));
                 let _ = s.set_write_timeout(Some(Duration::from_millis(500)));
+                let t0 = Instant::now();
                 if s.write_all(b"PING\n").is_ok() {
                     let mut buf = [0u8; 16];
                     if s.read(&mut buf).is_ok() {
