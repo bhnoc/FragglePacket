@@ -452,10 +452,7 @@ impl ImpairmentShim {
                                 Instant::now()
                             };
 
-                            let mut payload = buf[..len].to_vec();
-                            if payload.len() >= 24 {
-                                payload[16..24].copy_from_slice(&action.delay_ms.to_be_bytes());
-                            }
+                            let payload = buf[..len].to_vec();
 
                             {
                                 let (lock, cvar) = &*queue_rx;
@@ -467,15 +464,9 @@ impl ImpairmentShim {
                                 });
 
                                 if action.is_duplicate {
-                                    let mut dup_payload = payload;
-                                    let dup_delay = action.delay_ms + 1.0;
-                                    if dup_payload.len() >= 24 {
-                                        dup_payload[16..24]
-                                            .copy_from_slice(&dup_delay.to_be_bytes());
-                                    }
                                     q.push(ScheduledPacket {
                                         release_time: release_time + Duration::from_millis(1),
-                                        payload: dup_payload,
+                                        payload: payload,
                                         target: target_addr,
                                     });
                                 }
@@ -600,6 +591,8 @@ pub fn run_stream_through_shim(
     let mut shim = ImpairmentShim::start(target_addr, config.clone()).expect("start shim");
     let client_sock = UdpSocket::bind("127.0.0.1:0").expect("bind client");
 
+    let start_send = Instant::now();
+
     for p in packets {
         let sz = p.payload_len.max(24);
         let mut buf = vec![0u8; sz];
@@ -644,15 +637,10 @@ pub fn run_stream_through_shim(
                 } else {
                     0.0
                 };
-                let delay_ms = if len >= 24 {
-                    f64::from_be_bytes(buf[16..24].try_into().unwrap_or([0; 8]))
-                } else {
-                    0.0
-                };
                 arrivals.push(Arrival {
                     seq,
                     sent_at_ms,
-                    received_at_ms: sent_at_ms + delay_ms,
+                    received_at_ms: start_send.elapsed().as_secs_f64() * 1000.0,
                 });
             }
             Err(ref e)

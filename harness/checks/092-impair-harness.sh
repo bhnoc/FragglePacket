@@ -85,6 +85,11 @@ check_contains "netns execution refused" '"overall_status": "withheld"' echo "$n
 check_contains "netns refusal provides clear reason" '"refusal_reason"' echo "$netns_run"
 
 # 8. Determinism test
-run_seed_a="$("$BIN" impair-harness run --scenario delay_jitter --seed 12345 --quick --json)"
-run_seed_b="$("$BIN" impair-harness run --scenario delay_jitter --seed 12345 --quick --json)"
+run_seed_a="$("$BIN" impair-harness run --scenario loss --seed 12345 --quick --json)"
+run_seed_b="$("$BIN" impair-harness run --scenario loss --seed 12345 --quick --json)"
 check_ok "seeded runs are strictly deterministic" [ "$run_seed_a" = "$run_seed_b" ]
+
+# 9. Mutation checks (broken detectors fail their scenarios)
+check_contains "broken tail-drop detector turns rate_limit scenario red" '"status": "fail"' env FP_INVERT_TAIL_DROP_DETECTOR=1 "$BIN" impair-harness run --scenario rate_limit --quick --json
+check_contains "broken PMTU decision turns mtu_blackhole scenario red" '"status": "fail"' env FP_BREAK_PMTU_DECISION=1 "$BIN" impair-harness run --scenario mtu_blackhole --quick --json
+
