@@ -130,6 +130,7 @@ evidence cannot support, rather than printing a plausible number.
 
 | Track 9 | `diagnose-results` | Correlate collected JSON test results against diagnosis rules and emit ranked diagnoses |
 | Track 9 | `venue-run` | Run a venue profile scenario with explicit authorization gating and manifest recording |
+| Track 7 | `impair-harness` | Synthetic network impairment test fixture and detector self-validation |
 
 ## Legacy and utility subcommands
 
