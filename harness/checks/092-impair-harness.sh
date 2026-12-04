@@ -90,6 +90,6 @@ run_seed_b="$("$BIN" impair-harness run --scenario loss --seed 12345 --quick --j
 check_ok "seeded runs are strictly deterministic" [ "$run_seed_a" = "$run_seed_b" ]
 
 # 9. Mutation checks (broken detectors fail their scenarios)
-check_contains "broken tail-drop detector turns rate_limit scenario red" '"status": "fail"' env FP_INVERT_TAIL_DROP_DETECTOR=1 "$BIN" impair-harness run --scenario rate_limit --quick --json
-check_contains "broken PMTU decision turns mtu_blackhole scenario red" '"status": "fail"' env FP_BREAK_PMTU_DECISION=1 "$BIN" impair-harness run --scenario mtu_blackhole --quick --json
+check_ok "broken tail-drop detector turns rate_limit scenario red" cargo test --release --lib --manifest-path "$REPO_ROOT/Cargo.toml" -- test_broken_tail_drop_detector_turns_rate_limit_scenario_red
+check_ok "broken PMTU decision turns mtu_blackhole scenario red" cargo test --release --lib --manifest-path "$REPO_ROOT/Cargo.toml" -- test_broken_pmtu_decision_turns_mtu_blackhole_scenario_red
 

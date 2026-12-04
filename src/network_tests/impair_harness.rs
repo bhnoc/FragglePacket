@@ -917,14 +917,25 @@ pub fn run_scenario(
     repeats: usize,
     quick: bool,
 ) -> ScenarioOutcome {
+    run_scenario_with_mocks(scenario, seed, repeats, quick, None, None)
+}
+
+pub fn run_scenario_with_mocks(
+    scenario: ScenarioName,
+    seed: u64,
+    repeats: usize,
+    quick: bool,
+    mock_tail_drop: Option<fn(usize, u64, &HashSet<u64>) -> crate::network_tests::microburst::TailDropEvaluation>,
+    mock_pmtu: Option<fn(&[SizeResult]) -> (Option<usize>, Option<usize>)>,
+) -> ScenarioOutcome {
     match scenario {
         ScenarioName::Loss => run_loss_scenario(seed, repeats, quick),
         ScenarioName::BurstyLoss => run_bursty_loss_scenario(seed, quick),
         ScenarioName::DelayJitter => run_delay_jitter_scenario(seed, quick),
         ScenarioName::Reorder => run_reorder_scenario(seed, quick),
         ScenarioName::Duplicate => run_duplicate_scenario(seed, quick),
-        ScenarioName::RateLimit => run_rate_limit_scenario(seed, quick),
-        ScenarioName::MtuBlackhole => run_mtu_blackhole_scenario(),
+        ScenarioName::RateLimit => run_rate_limit_scenario(seed, quick, mock_tail_drop),
+        ScenarioName::MtuBlackhole => run_mtu_blackhole_scenario(mock_pmtu),
         ScenarioName::FlapDetect => run_flap_detect_scenario(quick),
         ScenarioName::InsufficientSamples => run_insufficient_samples_scenario(),
     }
@@ -1265,7 +1276,11 @@ fn run_duplicate_scenario(seed: u64, quick: bool) -> ScenarioOutcome {
     }
 }
 
-fn run_rate_limit_scenario(seed: u64, quick: bool) -> ScenarioOutcome {
+fn run_rate_limit_scenario(
+    seed: u64,
+    quick: bool,
+    mock_tail_drop: Option<fn(usize, u64, &HashSet<u64>) -> crate::network_tests::microburst::TailDropEvaluation>,
+) -> ScenarioOutcome {
     let burst_length = if quick { 30 } else { 45 };
     let min_samples = 15;
     let capacity = 18.0;
@@ -1292,7 +1307,8 @@ fn run_rate_limit_scenario(seed: u64, quick: bool) -> ScenarioOutcome {
 
     // Score using the existing microburst tail-drop detector from arrival log, NOT injector counter
     let received_seqs: HashSet<u64> = arrivals.iter().map(|a| a.seq).collect();
-    let td_eval = evaluate_tail_drop(burst_length, 0, &received_seqs);
+    let evaluate = mock_tail_drop.unwrap_or(evaluate_tail_drop);
+    let td_eval = evaluate(burst_length, 0, &received_seqs);
     let tail_drop_evident = td_eval.tail_drop_evident;
 
     let tolerance_met = tail_drop_evident;
@@ -1331,7 +1347,9 @@ fn run_rate_limit_scenario(seed: u64, quick: bool) -> ScenarioOutcome {
     }
 }
 
-fn run_mtu_blackhole_scenario() -> ScenarioOutcome {
+fn run_mtu_blackhole_scenario(
+    mock_pmtu: Option<fn(&[SizeResult]) -> (Option<usize>, Option<usize>)>,
+) -> ScenarioOutcome {
     let tested_sizes = vec![1200, 1300, 1400, 1450, 1500];
     let mtu_ceiling = 1400;
 
@@ -1396,7 +1414,8 @@ fn run_mtu_blackhole_scenario() -> ScenarioOutcome {
     stop_echo.store(true, Ordering::Relaxed);
     let _ = echo_handle.join();
 
-    let (confirmed_mtu, blackhole_at) = decide_pmtu_evidence(&size_results);
+    let decide = mock_pmtu.unwrap_or(decide_pmtu_evidence);
+    let (confirmed_mtu, blackhole_at) = decide(&size_results);
 
     let confirmed_val = confirmed_mtu.unwrap_or(0);
     let blackhole_val = blackhole_at.unwrap_or(0);
@@ -1924,5 +1943,29 @@ mod tests {
         } else {
             panic!("Expected MtuBlackholeDetected verdict");
         }
+    }
+
+    #[test]
+    fn test_broken_tail_drop_detector_turns_rate_limit_scenario_red() {
+        let broken_mock = |train_len: usize, base_seq: u64, received: &std::collections::HashSet<u64>| {
+            let mut eval = evaluate_tail_drop(train_len, base_seq, received);
+            eval.tail_drop_evident = !eval.tail_drop_evident;
+            eval
+        };
+        let outcome = run_scenario_with_mocks(ScenarioName::RateLimit, 42, 1, true, Some(broken_mock), None);
+        assert_eq!(outcome.status, ScenarioStatus::Fail);
+    }
+
+    #[test]
+    fn test_broken_pmtu_decision_turns_mtu_blackhole_scenario_red() {
+        let broken_mock = |sizes: &[SizeResult]| {
+            let (mut confirmed, blackhole) = decide_pmtu_evidence(sizes);
+            if let Some(c) = confirmed {
+                confirmed = Some(c + 100);
+            }
+            (confirmed, blackhole)
+        };
+        let outcome = run_scenario_with_mocks(ScenarioName::MtuBlackhole, 42, 1, true, None, Some(broken_mock));
+        assert_eq!(outcome.status, ScenarioStatus::Fail);
     }
 }

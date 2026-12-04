@@ -114,11 +114,7 @@ pub fn evaluate_tail_drop(
         }
     }
 
-    let (tail_ratio, mut tail_drop_evident) = classify_tail_drop(head_drops, mid_drops, tail_drops);
-
-    if std::env::var("FP_INVERT_TAIL_DROP_DETECTOR").is_ok() {
-        tail_drop_evident = !tail_drop_evident;
-    }
+    let (tail_ratio, tail_drop_evident) = classify_tail_drop(head_drops, mid_drops, tail_drops);
 
     TailDropEvaluation {
         head_drops,

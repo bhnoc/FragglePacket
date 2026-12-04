@@ -93,17 +93,11 @@ pub fn decide_pmtu_evidence(sizes: &[SizeResult]) -> (Option<usize>, Option<usiz
         .filter(|s| s.outcome.is_path_evidence())
         .map(|s| s.size)
         .max();
-    let mut smallest_unanswered = sizes
+    let smallest_unanswered = sizes
         .iter()
         .filter(|s| matches!(s.outcome, SizeOutcome::NoResponse | SizeOutcome::IcmpTooBig))
         .map(|s| s.size)
         .min();
-
-    if std::env::var("FP_BREAK_PMTU_DECISION").is_ok() {
-        if let Some(c) = largest_confirmed {
-            largest_confirmed = Some(c + 100);
-        }
-    }
 
     (largest_confirmed, smallest_unanswered)
 }
