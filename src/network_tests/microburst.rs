@@ -64,6 +64,68 @@ fn current_time_ns() -> u64 {
         .as_nanos() as u64
 }
 
+/// Classify whether loss counts across head, mid, and tail thirds indicate tail-drop concentration.
+/// Returns (tail_loss_concentration_ratio, tail_drop_evident).
+pub fn classify_tail_drop(head_drops: u64, mid_drops: u64, tail_drops: u64) -> (f64, bool) {
+    let total_drops = head_drops + mid_drops + tail_drops;
+    let tail_ratio = if total_drops > 0 {
+        tail_drops as f64 / total_drops as f64
+    } else {
+        0.0
+    };
+    // Tail-drop is evident if tail loss represents >= 60% of all drops and tail_drops >= 3
+    let tail_drop_evident = tail_ratio >= 0.60 && tail_drops >= 3;
+    (tail_ratio, tail_drop_evident)
+}
+
+/// Evaluation of loss concentration across a packet train.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TailDropEvaluation {
+    pub head_drops: u64,
+    pub mid_drops: u64,
+    pub tail_drops: u64,
+    pub total_drops: u64,
+    pub tail_ratio: f64,
+    pub tail_drop_evident: bool,
+}
+
+/// Pure helper evaluating whether packet losses in a train exhibit tail-drop concentration.
+pub fn evaluate_tail_drop(
+    train_len: usize,
+    base_seq: u64,
+    received_seqs: &std::collections::HashSet<u64>,
+) -> TailDropEvaluation {
+    let one_third = (train_len / 3).max(1);
+    let two_thirds = (train_len * 2 / 3).max(one_third + 1);
+    let mut head_drops = 0u64;
+    let mut mid_drops = 0u64;
+    let mut tail_drops = 0u64;
+
+    for pos in 0..train_len {
+        let s = base_seq + pos as u64;
+        if !received_seqs.contains(&s) {
+            if pos < one_third {
+                head_drops += 1;
+            } else if pos < two_thirds {
+                mid_drops += 1;
+            } else {
+                tail_drops += 1;
+            }
+        }
+    }
+
+    let (tail_ratio, tail_drop_evident) = classify_tail_drop(head_drops, mid_drops, tail_drops);
+
+    TailDropEvaluation {
+        head_drops,
+        mid_drops,
+        tail_drops,
+        total_drops: head_drops + mid_drops + tail_drops,
+        tail_ratio,
+        tail_drop_evident,
+    }
+}
+
 pub fn run_microburst_suite(config: &MicroburstConfig) -> MicroburstReport {
     if config.trains_per_size == 0 && config.duration_secs.is_none() {
         return make_refusal(
@@ -133,9 +195,6 @@ pub fn run_microburst_suite(config: &MicroburstConfig) -> MicroburstReport {
         let mut mid_drops = 0u64;
         let mut tail_drops = 0u64;
 
-        let one_third = (train_len / 3).max(1);
-        let two_thirds = (train_len * 2 / 3).max(one_third + 1);
-
         let mut pkt = [0u8; 32];
         pkt[0..8].copy_from_slice(b"BURST\0\0\0");
         let mut resp_buf = [0u8; 1024];
@@ -180,18 +239,10 @@ pub fn run_microburst_suite(config: &MicroburstConfig) -> MicroburstReport {
 
             // Categorize position of losses within this train
             let base_seq = global_seq - train_len as u64;
-            for pos in 0..train_len {
-                let s = base_seq + pos as u64;
-                if !received_in_train.contains(&s) {
-                    if pos < one_third {
-                        head_drops += 1;
-                    } else if pos < two_thirds {
-                        mid_drops += 1;
-                    } else {
-                        tail_drops += 1;
-                    }
-                }
-            }
+            let td = evaluate_tail_drop(train_len, base_seq, &received_in_train);
+            head_drops += td.head_drops;
+            mid_drops += td.mid_drops;
+            tail_drops += td.tail_drops;
 
             if config.inter_train_gap_ms > 0 {
                 std::thread::sleep(Duration::from_millis(config.inter_train_gap_ms));
@@ -218,15 +269,7 @@ pub fn run_microburst_suite(config: &MicroburstConfig) -> MicroburstReport {
             0.0
         };
 
-        let total_drops = head_drops + mid_drops + tail_drops;
-        let tail_ratio = if total_drops > 0 {
-            tail_drops as f64 / total_drops as f64
-        } else {
-            0.0
-        };
-
-        // Tail-drop is evident if tail loss represents > 60% of all drops and tail_drops >= 3
-        let tail_drop_evident = tail_ratio >= 0.60 && tail_drops >= 3;
+        let (tail_ratio, tail_drop_evident) = classify_tail_drop(head_drops, mid_drops, tail_drops);
         if tail_drop_evident && !detected_tail_drop {
             detected_tail_drop = true;
             threshold_packets = Some(train_len);

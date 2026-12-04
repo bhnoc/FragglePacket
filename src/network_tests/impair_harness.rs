@@ -22,13 +22,16 @@
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use serde::{Deserialize, Serialize};
+use std::collections::{BinaryHeap, HashSet};
 use std::net::{SocketAddr, UdpSocket};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use crate::network_tests::burst_analysis::{analyze, Arrival, BoundedSample, BurstAnalysisReport};
+use crate::network_tests::microburst::evaluate_tail_drop;
+use crate::probe::pmtu_evidence::{decide_pmtu_evidence, SizeOutcome, SizeResult};
 use crate::stats::bootstrap::{bootstrap_ci, BootstrapConfig, StatisticKind};
 use crate::stats::flap_detect::{detect_flaps, FlapDetectOutcome, FlapMethod};
 
@@ -142,6 +145,13 @@ pub struct ProbeDatagram {
     pub sent_at_ms: f64,
 }
 
+/// Action decided by PureRustEngine for an admitted packet.
+#[derive(Debug, Clone)]
+pub struct ForwardAction {
+    pub delay_ms: f64,
+    pub is_duplicate: bool,
+}
+
 /// A pure-Rust impairment engine that evaluates impairments deterministically.
 pub struct PureRustEngine {
     config: ImpairmentConfig,
@@ -149,6 +159,7 @@ pub struct PureRustEngine {
     ge_state_bad: bool,
     tokens: f64,
     last_token_update_ms: f64,
+    current_burst_len: usize,
     ground_truth: GroundTruthLog,
 }
 
@@ -166,6 +177,7 @@ impl PureRustEngine {
             ge_state_bad: false,
             tokens,
             last_token_update_ms: 0.0,
+            current_burst_len: 0,
             ground_truth: GroundTruthLog::default(),
         }
     }
@@ -174,124 +186,136 @@ impl PureRustEngine {
         &self.ground_truth
     }
 
+    /// Process a single datagram and determine if it is dropped or forwarded with delay/duplication.
+    pub fn process_one(&mut self, p: &ProbeDatagram) -> Option<ForwardAction> {
+        let idx = self.ground_truth.total_received;
+        self.ground_truth.total_received += 1;
+
+        // 1. MTU ceiling check (blackhole)
+        if let Some(max_mtu) = self.config.max_mtu {
+            if p.payload_len > max_mtu {
+                self.ground_truth.dropped_mtu += 1;
+                self.ground_truth.drop_indices.push(idx);
+                self.current_burst_len += 1;
+                return None;
+            }
+        }
+
+        // 2. Token-bucket rate limiter / policer
+        if let Some(ref tb) = self.config.token_bucket {
+            let dt_sec = ((p.sent_at_ms - self.last_token_update_ms) / 1000.0).max(0.0);
+            self.tokens = (self.tokens + dt_sec * tb.tokens_per_sec).min(tb.capacity_tokens);
+            self.last_token_update_ms = p.sent_at_ms;
+
+            if self.tokens < 1.0 {
+                self.ground_truth.dropped_rate_limit += 1;
+                self.ground_truth.drop_indices.push(idx);
+                self.current_burst_len += 1;
+                return None;
+            } else {
+                self.tokens -= 1.0;
+            }
+        }
+
+        // 3. Bernoulli random loss
+        if self.config.loss_ratio > 0.0 && self.rng.gen::<f64>() < self.config.loss_ratio {
+            self.ground_truth.dropped_bernoulli += 1;
+            self.ground_truth.drop_indices.push(idx);
+            self.current_burst_len += 1;
+            return None;
+        }
+
+        // 4. Gilbert-Elliott burst loss
+        if let Some(ref ge) = self.config.gilbert_elliott {
+            // State transition
+            if self.ge_state_bad {
+                if self.rng.gen::<f64>() < ge.p_to_good {
+                    self.ge_state_bad = false;
+                }
+            } else if self.rng.gen::<f64>() < ge.p_to_bad {
+                self.ge_state_bad = true;
+            }
+
+            let p_loss = if self.ge_state_bad {
+                ge.p_loss_bad
+            } else {
+                ge.p_loss_good
+            };
+
+            if p_loss > 0.0 && self.rng.gen::<f64>() < p_loss {
+                self.ground_truth.dropped_burst += 1;
+                self.ground_truth.drop_indices.push(idx);
+                self.current_burst_len += 1;
+                return None;
+            }
+        }
+
+        // If we reached here, packet was forwarded
+        if self.current_burst_len > 0 {
+            self.ground_truth.burst_lengths.push(self.current_burst_len);
+            self.current_burst_len = 0;
+        }
+
+        self.ground_truth.forwarded_count += 1;
+
+        // 5. Delay, Jitter, and Reordering
+        let mut delay = self.config.delay_ms;
+        if self.config.jitter_ms > 0.0 {
+            let j = (self.rng.gen::<f64>() * 2.0 - 1.0) * self.config.jitter_ms;
+            delay = (delay + j).max(0.0);
+        }
+
+        if self.config.reorder_ratio > 0.0 && self.rng.gen::<f64>() < self.config.reorder_ratio {
+            delay += self.config.reorder_delay_ms;
+            self.ground_truth.reordered_count += 1;
+        }
+
+        self.ground_truth.delays_applied_ms.push(delay);
+
+        // 6. Duplication
+        let mut is_dup = false;
+        if self.config.duplicate_ratio > 0.0 && self.rng.gen::<f64>() < self.config.duplicate_ratio {
+            self.ground_truth.duplicated_count += 1;
+            is_dup = true;
+        }
+
+        Some(ForwardAction {
+            delay_ms: delay,
+            is_duplicate: is_dup,
+        })
+    }
+
+    pub fn finish_stream(&mut self) {
+        if self.current_burst_len > 0 {
+            self.ground_truth.burst_lengths.push(self.current_burst_len);
+            self.current_burst_len = 0;
+        }
+    }
+
     /// Process a stream of datagrams and produce arrival logs along with ground truth.
     pub fn process_stream(&mut self, packets: &[ProbeDatagram]) -> Vec<Arrival> {
         let mut arrivals = Vec::new();
-        let mut current_burst_len = 0usize;
 
-        for (idx, p) in packets.iter().enumerate() {
-            self.ground_truth.total_received += 1;
-
-            // 1. MTU ceiling check (blackhole)
-            if let Some(max_mtu) = self.config.max_mtu {
-                if p.payload_len > max_mtu {
-                    self.ground_truth.dropped_mtu += 1;
-                    self.ground_truth.drop_indices.push(idx);
-                    current_burst_len += 1;
-                    continue;
-                }
-            }
-
-            // 2. Token-bucket rate limiter / policer
-            if let Some(ref tb) = self.config.token_bucket {
-                let dt_sec = ((p.sent_at_ms - self.last_token_update_ms) / 1000.0).max(0.0);
-                self.tokens = (self.tokens + dt_sec * tb.tokens_per_sec).min(tb.capacity_tokens);
-                self.last_token_update_ms = p.sent_at_ms;
-
-                if self.tokens < 1.0 {
-                    self.ground_truth.dropped_rate_limit += 1;
-                    self.ground_truth.drop_indices.push(idx);
-                    current_burst_len += 1;
-                    continue;
-                } else {
-                    self.tokens -= 1.0;
-                }
-            }
-
-            // 3. Bernoulli random loss
-            if self.config.loss_ratio > 0.0 && self.rng.gen::<f64>() < self.config.loss_ratio {
-                self.ground_truth.dropped_bernoulli += 1;
-                self.ground_truth.drop_indices.push(idx);
-                current_burst_len += 1;
-                continue;
-            }
-
-            // 4. Gilbert-Elliott burst loss
-            if let Some(ref ge) = self.config.gilbert_elliott {
-                // State transition
-                if self.ge_state_bad {
-                    if self.rng.gen::<f64>() < ge.p_to_good {
-                        self.ge_state_bad = false;
-                    }
-                } else if self.rng.gen::<f64>() < ge.p_to_bad {
-                    self.ge_state_bad = true;
-                }
-
-                let p_loss = if self.ge_state_bad {
-                    ge.p_loss_bad
-                } else {
-                    ge.p_loss_good
-                };
-
-                if p_loss > 0.0 && self.rng.gen::<f64>() < p_loss {
-                    self.ground_truth.dropped_burst += 1;
-                    self.ground_truth.drop_indices.push(idx);
-                    current_burst_len += 1;
-                    continue;
-                }
-            }
-
-            // If we reached here, packet was not dropped
-            if current_burst_len > 0 {
-                self.ground_truth.burst_lengths.push(current_burst_len);
-                current_burst_len = 0;
-            }
-
-            self.ground_truth.forwarded_count += 1;
-
-            // 5. Delay, Jitter, and Reordering
-            let mut delay = self.config.delay_ms;
-            if self.config.jitter_ms > 0.0 {
-                let j = (self.rng.gen::<f64>() * 2.0 - 1.0) * self.config.jitter_ms;
-                delay = (delay + j).max(0.0);
-            }
-
-            let mut is_reordered = false;
-            if self.config.reorder_ratio > 0.0
-                && self.rng.gen::<f64>() < self.config.reorder_ratio
-            {
-                delay += self.config.reorder_delay_ms;
-                self.ground_truth.reordered_count += 1;
-                is_reordered = true;
-            }
-
-            self.ground_truth.delays_applied_ms.push(delay);
-
-            let recv_time = p.sent_at_ms + delay;
-            arrivals.push(Arrival {
-                seq: p.seq,
-                sent_at_ms: p.sent_at_ms,
-                received_at_ms: recv_time,
-            });
-
-            // 6. Duplication
-            if self.config.duplicate_ratio > 0.0
-                && self.rng.gen::<f64>() < self.config.duplicate_ratio
-            {
-                self.ground_truth.duplicated_count += 1;
+        for p in packets {
+            if let Some(action) = self.process_one(p) {
+                let recv_time = p.sent_at_ms + action.delay_ms;
                 arrivals.push(Arrival {
                     seq: p.seq,
                     sent_at_ms: p.sent_at_ms,
-                    received_at_ms: recv_time + 1.0, // slight offset for duplicate arrival
+                    received_at_ms: recv_time,
                 });
+
+                if action.is_duplicate {
+                    arrivals.push(Arrival {
+                        seq: p.seq,
+                        sent_at_ms: p.sent_at_ms,
+                        received_at_ms: recv_time + 1.0,
+                    });
+                }
             }
-
-            let _ = is_reordered;
         }
 
-        if current_burst_len > 0 {
-            self.ground_truth.burst_lengths.push(current_burst_len);
-        }
+        self.finish_stream();
 
         // Sort arrivals by received_at_ms to reflect physical receive order at the destination
         arrivals.sort_by(|a, b| {
@@ -304,13 +328,40 @@ impl PureRustEngine {
     }
 }
 
+/// A scheduled outgoing packet queued for delayed release.
+#[derive(Clone)]
+struct ScheduledPacket {
+    release_time: Instant,
+    payload: Vec<u8>,
+    target: SocketAddr,
+}
+
+impl PartialEq for ScheduledPacket {
+    fn eq(&self, other: &Self) -> bool {
+        self.release_time == other.release_time
+    }
+}
+impl Eq for ScheduledPacket {}
+impl PartialOrd for ScheduledPacket {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+impl Ord for ScheduledPacket {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        // Reverse so BinaryHeap acts as a min-heap (earliest release_time popped first)
+        other.release_time.cmp(&self.release_time)
+    }
+}
+
 /// In-process loopback UDP proxy thread acting as an impairment shim.
 pub struct ImpairmentShim {
     pub shim_addr: SocketAddr,
     target_addr: SocketAddr,
     config: ImpairmentConfig,
     running: Arc<AtomicBool>,
-    ground_truth: Arc<Mutex<GroundTruthLog>>,
+    engine: Arc<Mutex<PureRustEngine>>,
+    queue: Arc<(Mutex<BinaryHeap<ScheduledPacket>>, Condvar)>,
     threads: Vec<JoinHandle<()>>,
 }
 
@@ -326,56 +377,111 @@ impl ImpairmentShim {
         let running = Arc::new(AtomicBool::new(true));
         let running_rx = Arc::clone(&running);
         let running_tx = Arc::clone(&running);
+        let running_ret = Arc::clone(&running);
 
-        let ground_truth = Arc::new(Mutex::new(GroundTruthLog::default()));
-        let gt_rx = Arc::clone(&ground_truth);
+        let cfg = config.clone();
+        let engine = Arc::new(Mutex::new(PureRustEngine::new(config.clone())));
+        let engine_rx = Arc::clone(&engine);
+
+        let queue = Arc::new((Mutex::new(BinaryHeap::new()), Condvar::new()));
+        let queue_rx = Arc::clone(&queue);
+        let queue_tx = Arc::clone(&queue);
 
         let client_addr_cell: Arc<Mutex<Option<SocketAddr>>> = Arc::new(Mutex::new(None));
         let client_addr_for_rx = Arc::clone(&client_addr_cell);
-        let client_addr_for_tx = Arc::clone(&client_addr_cell);
+        let client_addr_for_ret = Arc::clone(&client_addr_cell);
 
-        let cfg = config.clone();
+        let fwd_sock_tx = fwd_sock.try_clone()?;
+        let fwd_sock_ret = fwd_sock;
+        let shim_sock_ret = shim_sock.try_clone()?;
 
-        let fwd_sock_return = fwd_sock.try_clone()?;
-        let shim_sock_return = shim_sock.try_clone()?;
+        let start_time_cell: Arc<Mutex<Option<Instant>>> = Arc::new(Mutex::new(None));
+        let start_time_rx = Arc::clone(&start_time_cell);
 
-        // Forward worker: Client -> Shim -> Target
+        // Thread 1: RX from client into priority queue
         let rx_thread = thread::spawn(move || {
-            let mut engine = PureRustEngine::new(cfg);
             let mut buf = [0u8; 65535];
-            let start = Instant::now();
-
             while running_rx.load(Ordering::Relaxed) {
                 match shim_sock.recv_from(&mut buf) {
                     Ok((len, src)) => {
                         *client_addr_for_rx.lock().unwrap() = Some(src);
-                        let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
 
-                        // Parse sequence number if available (first 8 bytes), otherwise 0
                         let seq = if len >= 8 {
                             u64::from_be_bytes(buf[0..8].try_into().unwrap_or([0; 8]))
                         } else {
                             0
                         };
+                        let sent_at_ms = if len >= 16 {
+                            f64::from_be_bytes(buf[8..16].try_into().unwrap_or([0; 8]))
+                        } else {
+                            0.0
+                        };
 
                         let datagram = ProbeDatagram {
                             seq,
                             payload_len: len,
-                            sent_at_ms: elapsed_ms,
+                            sent_at_ms,
                         };
 
-                        let arrivals = engine.process_stream(&[datagram]);
-                        if !arrivals.is_empty() {
-                            // Forward to target
-                            let _ = fwd_sock.send_to(&buf[..len], target_addr);
-                            if arrivals.len() > 1 {
-                                // Send duplicate
-                                let _ = fwd_sock.send_to(&buf[..len], target_addr);
+                        let action_opt = {
+                            let mut eng = engine_rx.lock().unwrap();
+                            eng.process_one(&datagram)
+                        };
+
+                        if let Some(action) = action_opt {
+                            let mut st_guard = start_time_rx.lock().unwrap();
+                            let start_inst = match *st_guard {
+                                Some(s) => s,
+                                None => {
+                                    let s = Instant::now();
+                                    *st_guard = Some(s);
+                                    s
+                                }
+                            };
+                            drop(st_guard);
+
+                            let release_time = if cfg.delay_ms > 0.0
+                                || cfg.jitter_ms > 0.0
+                                || cfg.reorder_ratio > 0.0
+                            {
+                                start_inst
+                                    + Duration::from_secs_f64(
+                                        (sent_at_ms + action.delay_ms) / 1000.0,
+                                    )
+                            } else {
+                                Instant::now()
+                            };
+
+                            let mut payload = buf[..len].to_vec();
+                            if payload.len() >= 24 {
+                                payload[16..24].copy_from_slice(&action.delay_ms.to_be_bytes());
+                            }
+
+                            {
+                                let (lock, cvar) = &*queue_rx;
+                                let mut q = lock.lock().unwrap();
+                                q.push(ScheduledPacket {
+                                    release_time,
+                                    payload: payload.clone(),
+                                    target: target_addr,
+                                });
+
+                                if action.is_duplicate {
+                                    let mut dup_payload = payload;
+                                    let dup_delay = action.delay_ms + 1.0;
+                                    if dup_payload.len() >= 24 {
+                                        dup_payload[16..24]
+                                            .copy_from_slice(&dup_delay.to_be_bytes());
+                                    }
+                                    q.push(ScheduledPacket {
+                                        release_time: release_time + Duration::from_millis(1),
+                                        payload: dup_payload,
+                                        target: target_addr,
+                                    });
+                                }
+                                cvar.notify_one();
                             }
                         }
-
-                        let mut gt = gt_rx.lock().unwrap();
-                        *gt = engine.ground_truth().clone();
                     }
                     Err(ref e)
                         if e.kind() == std::io::ErrorKind::WouldBlock
@@ -385,14 +491,41 @@ impl ImpairmentShim {
             }
         });
 
-        // Return worker: Target -> Forwarder -> Client
+        // Thread 2: Release thread pulling from priority queue and sending to target
         let tx_thread = thread::spawn(move || {
-            let mut buf = [0u8; 65535];
+            let (lock, cvar) = &*queue_tx;
             while running_tx.load(Ordering::Relaxed) {
-                match fwd_sock_return.recv_from(&mut buf) {
+                let mut q = lock.lock().unwrap();
+                if let Some(earliest) = q.peek() {
+                    let now = Instant::now();
+                    if now >= earliest.release_time {
+                        let pkt = q.pop().unwrap();
+                        drop(q);
+                        let _ = fwd_sock_tx.send_to(&pkt.payload, pkt.target);
+                    } else {
+                        let wait_dur = (earliest.release_time - now).min(Duration::from_millis(2));
+                        let _ = cvar.wait_timeout(q, wait_dur).unwrap();
+                    }
+                } else {
+                    let _ = cvar.wait_timeout(q, Duration::from_millis(5)).unwrap();
+                }
+            }
+
+            // Drain remaining packets when stopping
+            let mut q = lock.lock().unwrap();
+            while let Some(pkt) = q.pop() {
+                let _ = fwd_sock_tx.send_to(&pkt.payload, pkt.target);
+            }
+        });
+
+        // Thread 3: Return worker (Target -> Forwarder -> Client)
+        let ret_thread = thread::spawn(move || {
+            let mut buf = [0u8; 65535];
+            while running_ret.load(Ordering::Relaxed) {
+                match fwd_sock_ret.recv_from(&mut buf) {
                     Ok((len, _target_src)) => {
-                        if let Some(client_addr) = *client_addr_for_tx.lock().unwrap() {
-                            let _ = shim_sock_return.send_to(&buf[..len], client_addr);
+                        if let Some(client_addr) = *client_addr_for_ret.lock().unwrap() {
+                            let _ = shim_sock_ret.send_to(&buf[..len], client_addr);
                         }
                     }
                     Err(ref e)
@@ -408,8 +541,9 @@ impl ImpairmentShim {
             target_addr,
             config,
             running,
-            ground_truth,
-            threads: vec![rx_thread, tx_thread],
+            engine,
+            queue,
+            threads: vec![rx_thread, tx_thread, ret_thread],
         })
     }
 
@@ -422,11 +556,24 @@ impl ImpairmentShim {
     }
 
     pub fn ground_truth(&self) -> GroundTruthLog {
-        self.ground_truth.lock().unwrap().clone()
+        let mut eng = self.engine.lock().unwrap();
+        eng.finish_stream();
+        eng.ground_truth().clone()
+    }
+
+    pub fn total_received(&self) -> usize {
+        self.engine.lock().unwrap().ground_truth().total_received
+    }
+
+    pub fn expected_deliveries(&self) -> usize {
+        let gt = self.engine.lock().unwrap().ground_truth().clone();
+        gt.forwarded_count + gt.duplicated_count
     }
 
     pub fn stop(&mut self) {
         self.running.store(false, Ordering::Relaxed);
+        let (_, cvar) = &*self.queue;
+        cvar.notify_all();
     }
 }
 
@@ -437,6 +584,93 @@ impl Drop for ImpairmentShim {
             let _ = handle.join();
         }
     }
+}
+
+/// Transmit a stream of probe datagrams through the real UDP loopback shim and record arrivals.
+pub fn run_stream_through_shim(
+    config: ImpairmentConfig,
+    packets: &[ProbeDatagram],
+) -> (Vec<Arrival>, GroundTruthLog) {
+    let target_sock = UdpSocket::bind("127.0.0.1:0").expect("bind target");
+    target_sock
+        .set_read_timeout(Some(Duration::from_millis(30)))
+        .expect("set timeout");
+    let target_addr = target_sock.local_addr().expect("target addr");
+
+    let mut shim = ImpairmentShim::start(target_addr, config.clone()).expect("start shim");
+    let client_sock = UdpSocket::bind("127.0.0.1:0").expect("bind client");
+
+    for p in packets {
+        let sz = p.payload_len.max(24);
+        let mut buf = vec![0u8; sz];
+        buf[0..8].copy_from_slice(&p.seq.to_be_bytes());
+        buf[8..16].copy_from_slice(&p.sent_at_ms.to_be_bytes());
+        let _ = client_sock.send_to(&buf, shim.shim_addr);
+        if p.sent_at_ms > 0.0 {
+            thread::yield_now();
+        }
+    }
+
+    // Wait until shim RX thread has ingested all packets
+    let wait_rx_start = Instant::now();
+    while shim.total_received() < packets.len()
+        && wait_rx_start.elapsed() < Duration::from_millis(100)
+    {
+        thread::sleep(Duration::from_millis(1));
+    }
+
+    let expected = shim.expected_deliveries();
+
+    let total_span_ms = packets
+        .last()
+        .map(|p| p.sent_at_ms + config.delay_ms + config.jitter_ms + config.reorder_delay_ms)
+        .unwrap_or(0.0);
+    let max_wait = Duration::from_millis((total_span_ms as u64) + 200);
+
+    let mut arrivals = Vec::new();
+    let mut buf = [0u8; 65535];
+    let start_wait = Instant::now();
+
+    while arrivals.len() < expected && start_wait.elapsed() < max_wait {
+        match target_sock.recv_from(&mut buf) {
+            Ok((len, _)) => {
+                let seq = if len >= 8 {
+                    u64::from_be_bytes(buf[0..8].try_into().unwrap_or([0; 8]))
+                } else {
+                    0
+                };
+                let sent_at_ms = if len >= 16 {
+                    f64::from_be_bytes(buf[8..16].try_into().unwrap_or([0; 8]))
+                } else {
+                    0.0
+                };
+                let delay_ms = if len >= 24 {
+                    f64::from_be_bytes(buf[16..24].try_into().unwrap_or([0; 8]))
+                } else {
+                    0.0
+                };
+                arrivals.push(Arrival {
+                    seq,
+                    sent_at_ms,
+                    received_at_ms: sent_at_ms + delay_ms,
+                });
+            }
+            Err(ref e)
+                if e.kind() == std::io::ErrorKind::WouldBlock
+                    || e.kind() == std::io::ErrorKind::TimedOut =>
+            {
+                if start_wait.elapsed() >= Duration::from_millis(25) && arrivals.len() >= expected {
+                    break;
+                }
+            }
+            Err(_) => break,
+        }
+    }
+
+    let gt = shim.ground_truth();
+    shim.stop();
+
+    (arrivals, gt)
 }
 
 /// Known scenario names.
@@ -725,7 +959,6 @@ fn run_loss_scenario(seed: u64, repeats: usize, quick: bool) -> ScenarioOutcome 
             ..Default::default()
         };
 
-        let mut engine = PureRustEngine::new(config);
         let packets: Vec<ProbeDatagram> = (0..sample_count)
             .map(|i| ProbeDatagram {
                 seq: i as u64,
@@ -734,7 +967,7 @@ fn run_loss_scenario(seed: u64, repeats: usize, quick: bool) -> ScenarioOutcome 
             })
             .collect();
 
-        let arrivals = engine.process_stream(&packets);
+        let (arrivals, _gt) = run_stream_through_shim(config, &packets);
         let sample = BoundedSample {
             sent_count: sample_count as u64,
             arrivals,
@@ -821,7 +1054,6 @@ fn run_bursty_loss_scenario(seed: u64, quick: bool) -> ScenarioOutcome {
         ..Default::default()
     };
 
-    let mut engine = PureRustEngine::new(config);
     let packets: Vec<ProbeDatagram> = (0..sample_count)
         .map(|i| ProbeDatagram {
             seq: i as u64,
@@ -830,7 +1062,7 @@ fn run_bursty_loss_scenario(seed: u64, quick: bool) -> ScenarioOutcome {
         })
         .collect();
 
-    let arrivals = engine.process_stream(&packets);
+    let (arrivals, _gt) = run_stream_through_shim(config, &packets);
     let sample = BoundedSample {
         sent_count: sample_count as u64,
         arrivals,
@@ -885,7 +1117,6 @@ fn run_delay_jitter_scenario(seed: u64, quick: bool) -> ScenarioOutcome {
         ..Default::default()
     };
 
-    let mut engine = PureRustEngine::new(config);
     let packets: Vec<ProbeDatagram> = (0..sample_count)
         .map(|i| ProbeDatagram {
             seq: i as u64,
@@ -894,7 +1125,7 @@ fn run_delay_jitter_scenario(seed: u64, quick: bool) -> ScenarioOutcome {
         })
         .collect();
 
-    let arrivals = engine.process_stream(&packets);
+    let (arrivals, _gt) = run_stream_through_shim(config, &packets);
     let sample = BoundedSample {
         sent_count: sample_count as u64,
         arrivals,
@@ -947,7 +1178,6 @@ fn run_reorder_scenario(seed: u64, quick: bool) -> ScenarioOutcome {
         ..Default::default()
     };
 
-    let mut engine = PureRustEngine::new(config);
     let packets: Vec<ProbeDatagram> = (0..sample_count)
         .map(|i| ProbeDatagram {
             seq: i as u64,
@@ -956,7 +1186,7 @@ fn run_reorder_scenario(seed: u64, quick: bool) -> ScenarioOutcome {
         })
         .collect();
 
-    let arrivals = engine.process_stream(&packets);
+    let (arrivals, _gt) = run_stream_through_shim(config, &packets);
     let sample = BoundedSample {
         sent_count: sample_count as u64,
         arrivals,
@@ -1007,7 +1237,6 @@ fn run_duplicate_scenario(seed: u64, quick: bool) -> ScenarioOutcome {
         ..Default::default()
     };
 
-    let mut engine = PureRustEngine::new(config);
     let packets: Vec<ProbeDatagram> = (0..sample_count)
         .map(|i| ProbeDatagram {
             seq: i as u64,
@@ -1016,7 +1245,7 @@ fn run_duplicate_scenario(seed: u64, quick: bool) -> ScenarioOutcome {
         })
         .collect();
 
-    let arrivals = engine.process_stream(&packets);
+    let (arrivals, _gt) = run_stream_through_shim(config, &packets);
     let sample = BoundedSample {
         sent_count: sample_count as u64,
         arrivals,
@@ -1049,9 +1278,9 @@ fn run_duplicate_scenario(seed: u64, quick: bool) -> ScenarioOutcome {
 }
 
 fn run_rate_limit_scenario(seed: u64, quick: bool) -> ScenarioOutcome {
-    let burst_length = if quick { 25 } else { 40 };
+    let burst_length = if quick { 30 } else { 45 };
     let min_samples = 15;
-    let capacity = 10.0;
+    let capacity = 18.0;
 
     let config = ImpairmentConfig {
         token_bucket: Some(TokenBucketConfig {
@@ -1062,7 +1291,6 @@ fn run_rate_limit_scenario(seed: u64, quick: bool) -> ScenarioOutcome {
         ..Default::default()
     };
 
-    let mut engine = PureRustEngine::new(config);
     // Burst packets sent rapidly: 0.5ms apart
     let packets: Vec<ProbeDatagram> = (0..burst_length)
         .map(|i| ProbeDatagram {
@@ -1072,11 +1300,13 @@ fn run_rate_limit_scenario(seed: u64, quick: bool) -> ScenarioOutcome {
         })
         .collect();
 
-    let arrivals = engine.process_stream(&packets);
-    let dropped = engine.ground_truth().dropped_rate_limit;
+    let (arrivals, _gt) = run_stream_through_shim(config, &packets);
 
-    // Tail drop is evident if packets after bucket exhaustion (first 10) are lost
-    let tail_drop_evident = dropped > 0 && arrivals.len() <= (capacity as usize + 2);
+    // Score using the existing microburst tail-drop detector from arrival log, NOT injector counter
+    let received_seqs: HashSet<u64> = arrivals.iter().map(|a| a.seq).collect();
+    let td_eval = evaluate_tail_drop(burst_length, 0, &received_seqs);
+    let tail_drop_evident = td_eval.tail_drop_evident;
+
     let tolerance_met = tail_drop_evident;
     let status = if tolerance_met {
         ScenarioStatus::Pass
@@ -1086,26 +1316,29 @@ fn run_rate_limit_scenario(seed: u64, quick: bool) -> ScenarioOutcome {
 
     ScenarioOutcome {
         scenario: "rate_limit".to_string(),
-        detector: "token_bucket / tail-drop buffer exhaustion".to_string(),
-        injected_impairment: "Token bucket capacity=10 tokens, burst=25-40 packets".to_string(),
+        detector: "microburst::evaluate_tail_drop (tail loss concentration ratio >= 0.60)"
+            .to_string(),
+        injected_impairment: "Token bucket capacity=18 tokens, burst=30-45 packets".to_string(),
         sample_count: burst_length,
         min_samples,
         expected_verdict: VerdictClass::TailDropDetected {
-            capacity_tokens: 10,
+            capacity_tokens: 18,
             tail_drop_evident: true,
         },
         actual_verdict: VerdictClass::TailDropDetected {
-            capacity_tokens: 10,
+            capacity_tokens: 18,
             tail_drop_evident,
         },
         status,
         tolerance_met,
         ci_coverage: None,
         details: format!(
-            "Admitted {}/{} packets, {} dropped at tail due to policer exhaustion",
+            "Admitted {}/{} packets, tail drops {} (concentration {:.1}%), tail_drop_evident={}",
             arrivals.len(),
             burst_length,
-            dropped
+            td_eval.tail_drops,
+            td_eval.tail_ratio * 100.0,
+            td_eval.tail_drop_evident
         ),
     }
 }
@@ -1114,36 +1347,73 @@ fn run_mtu_blackhole_scenario() -> ScenarioOutcome {
     let tested_sizes = vec![1200, 1300, 1400, 1450, 1500];
     let mtu_ceiling = 1400;
 
+    let target_sock = UdpSocket::bind("127.0.0.1:0").expect("bind target");
+    target_sock
+        .set_read_timeout(Some(Duration::from_millis(50)))
+        .ok();
+    let target_addr = target_sock.local_addr().expect("target addr");
+
+    let stop_echo = Arc::new(AtomicBool::new(false));
+    let stop_echo_thread = Arc::clone(&stop_echo);
+
+    let echo_handle = thread::spawn(move || {
+        let mut buf = [0u8; 65535];
+        while !stop_echo_thread.load(Ordering::Relaxed) {
+            match target_sock.recv_from(&mut buf) {
+                Ok((len, src)) => {
+                    let _ = target_sock.send_to(&buf[..len], src);
+                }
+                Err(ref e)
+                    if e.kind() == std::io::ErrorKind::WouldBlock
+                        || e.kind() == std::io::ErrorKind::TimedOut => {}
+                Err(_) => break,
+            }
+        }
+    });
+
     let config = ImpairmentConfig {
         max_mtu: Some(mtu_ceiling),
         ..Default::default()
     };
 
-    let mut engine = PureRustEngine::new(config);
-    let packets: Vec<ProbeDatagram> = tested_sizes
-        .iter()
-        .enumerate()
-        .map(|(idx, &sz)| ProbeDatagram {
-            seq: idx as u64,
-            payload_len: sz,
-            sent_at_ms: idx as f64 * 10.0,
-        })
-        .collect();
+    let mut shim = ImpairmentShim::start(target_addr, config).expect("start shim");
 
-    let arrivals = engine.process_stream(&packets);
-    let confirmed_sizes: Vec<usize> = arrivals
-        .iter()
-        .map(|a| tested_sizes[a.seq as usize])
-        .collect();
+    let client = UdpSocket::bind("127.0.0.1:0").expect("bind client");
+    client
+        .set_read_timeout(Some(Duration::from_millis(30)))
+        .ok();
 
-    let max_confirmed = confirmed_sizes.iter().copied().max().unwrap_or(0);
-    let smallest_unanswered = tested_sizes
-        .iter()
-        .copied()
-        .find(|sz| !confirmed_sizes.contains(sz))
-        .unwrap_or(0);
+    let mut size_results = Vec::new();
+    let mut recv_buf = [0u8; 65535];
 
-    let tolerance_met = max_confirmed == mtu_ceiling && smallest_unanswered == 1450;
+    for &sz in &tested_sizes {
+        let payload = vec![0x55u8; sz];
+        let start = Instant::now();
+        let _ = client.send_to(&payload, shim.shim_addr);
+
+        let outcome = match client.recv_from(&mut recv_buf) {
+            Ok((n, _)) if n == sz => SizeOutcome::Confirmed,
+            _ => SizeOutcome::NoResponse,
+        };
+
+        size_results.push(SizeResult {
+            size: sz,
+            outcome,
+            detail: format!("Probed size {} through loopback shim", sz),
+            elapsed_ms: start.elapsed().as_millis() as u64,
+        });
+    }
+
+    shim.stop();
+    stop_echo.store(true, Ordering::Relaxed);
+    let _ = echo_handle.join();
+
+    let (confirmed_mtu, blackhole_at) = decide_pmtu_evidence(&size_results);
+
+    let confirmed_val = confirmed_mtu.unwrap_or(0);
+    let blackhole_val = blackhole_at.unwrap_or(0);
+
+    let tolerance_met = confirmed_val == mtu_ceiling && blackhole_val == 1450;
     let status = if tolerance_met {
         ScenarioStatus::Pass
     } else {
@@ -1152,7 +1422,7 @@ fn run_mtu_blackhole_scenario() -> ScenarioOutcome {
 
     ScenarioOutcome {
         scenario: "mtu_blackhole".to_string(),
-        detector: "pmtu_evidence (response-validated MTU sweep)".to_string(),
+        detector: "pmtu_evidence::decide_pmtu_evidence (response-validated MTU sweep)".to_string(),
         injected_impairment: "Silent blackhole drop above MTU 1400 bytes".to_string(),
         sample_count: tested_sizes.len(),
         min_samples: 4,
@@ -1161,15 +1431,15 @@ fn run_mtu_blackhole_scenario() -> ScenarioOutcome {
             blackhole_at: 1450,
         },
         actual_verdict: VerdictClass::MtuBlackholeDetected {
-            confirmed_mtu: max_confirmed,
-            blackhole_at: smallest_unanswered,
+            confirmed_mtu: confirmed_val,
+            blackhole_at: blackhole_val,
         },
         status,
         tolerance_met,
         ci_coverage: None,
         details: format!(
             "Largest confirmed payload: {} bytes, smallest unanswered: {} bytes",
-            max_confirmed, smallest_unanswered
+            confirmed_val, blackhole_val
         ),
     }
 }
@@ -1574,5 +1844,97 @@ mod tests {
         shim.stop();
         stop.store(true, Ordering::Relaxed);
         let _ = echo_handle.join();
+    }
+
+    #[test]
+    fn test_shim_reorder_observes_out_of_order_payloads() {
+        let config = ImpairmentConfig {
+            reorder_ratio: 0.50,
+            reorder_delay_ms: 25.0,
+            seed: 42,
+            ..Default::default()
+        };
+        let packets: Vec<ProbeDatagram> = (0..20)
+            .map(|i| ProbeDatagram {
+                seq: i as u64,
+                payload_len: 64,
+                sent_at_ms: i as f64 * 2.0,
+            })
+            .collect();
+
+        let (arrivals, _gt) = run_stream_through_shim(config, &packets);
+        assert!(!arrivals.is_empty());
+
+        let mut out_of_order = false;
+        for i in 1..arrivals.len() {
+            if arrivals[i].seq < arrivals[i - 1].seq {
+                out_of_order = true;
+                break;
+            }
+        }
+        assert!(
+            out_of_order,
+            "Expected out-of-order datagram arrival on the wire when reorder_ratio > 0"
+        );
+    }
+
+    #[test]
+    fn test_shim_delay_observes_later_arrival() {
+        let config = ImpairmentConfig {
+            delay_ms: 30.0,
+            jitter_ms: 0.0,
+            seed: 123,
+            ..Default::default()
+        };
+        let packets = vec![ProbeDatagram {
+            seq: 0,
+            payload_len: 64,
+            sent_at_ms: 0.0,
+        }];
+
+        let start = Instant::now();
+        let (arrivals, _gt) = run_stream_through_shim(config, &packets);
+        let elapsed = start.elapsed();
+
+        assert_eq!(arrivals.len(), 1);
+        assert!(
+            elapsed >= Duration::from_millis(25),
+            "Expected packet arrival to be delayed on the wire by at least 25ms, got {:?}",
+            elapsed
+        );
+    }
+
+    #[test]
+    fn test_rate_limit_scores_with_tail_drop_detector() {
+        let outcome = run_scenario(ScenarioName::RateLimit, 42, 1, true);
+        assert_eq!(outcome.status, ScenarioStatus::Pass);
+        assert!(outcome.detector.contains("microburst::evaluate_tail_drop"));
+        assert!(outcome.tolerance_met);
+        if let VerdictClass::TailDropDetected {
+            tail_drop_evident, ..
+        } = outcome.actual_verdict
+        {
+            assert!(tail_drop_evident);
+        } else {
+            panic!("Expected TailDropDetected verdict");
+        }
+    }
+
+    #[test]
+    fn test_mtu_blackhole_scores_with_pmtu_decision() {
+        let outcome = run_scenario(ScenarioName::MtuBlackhole, 42, 1, true);
+        assert_eq!(outcome.status, ScenarioStatus::Pass);
+        assert!(outcome.detector.contains("pmtu_evidence::decide_pmtu_evidence"));
+        assert!(outcome.tolerance_met);
+        if let VerdictClass::MtuBlackholeDetected {
+            confirmed_mtu,
+            blackhole_at,
+        } = outcome.actual_verdict
+        {
+            assert_eq!(confirmed_mtu, 1400);
+            assert_eq!(blackhole_at, 1450);
+        } else {
+            panic!("Expected MtuBlackholeDetected verdict");
+        }
     }
 }

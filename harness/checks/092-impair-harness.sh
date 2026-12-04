@@ -33,8 +33,15 @@ check_contains "impair-harness list includes insufficient_samples" "insufficient
 
 # 3. Full suite execution in quick mode
 run_out="$("$BIN" impair-harness run --quick)"
-check_contains "quick run reports PASS for loss" "PASS" echo "$run_out"
-check_contains "quick run reports WITHHELD for insufficient samples" "WITHHELD" echo "$run_out"
+check_contains "quick run reports PASS for loss" "PASS       loss" echo "$run_out"
+check_contains "quick run reports PASS for bursty_loss" "PASS       bursty_loss" echo "$run_out"
+check_contains "quick run reports PASS for delay_jitter" "PASS       delay_jitter" echo "$run_out"
+check_contains "quick run reports PASS for reorder" "PASS       reorder" echo "$run_out"
+check_contains "quick run reports PASS for duplicate" "PASS       duplicate" echo "$run_out"
+check_contains "quick run reports PASS for rate_limit" "PASS       rate_limit" echo "$run_out"
+check_contains "quick run reports PASS for mtu_blackhole" "PASS       mtu_blackhole" echo "$run_out"
+check_contains "quick run reports PASS for flap_detect" "PASS       flap_detect" echo "$run_out"
+check_contains "quick run reports WITHHELD for insufficient samples" "WITHHELD   insufficient_samples" echo "$run_out"
 check_contains "quick run reports Overall: Pass" "Overall: Pass" echo "$run_out"
 check_contains "quick run has zero failures" "0 failed" echo "$run_out"
 

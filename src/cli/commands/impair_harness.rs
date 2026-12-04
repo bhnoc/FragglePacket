@@ -98,11 +98,11 @@ fn handle_list(args: &ImpairHarnessArgs) {
                 ),
                 ScenarioName::RateLimit => (
                     "Token bucket policer and tail-drop exhaustion",
-                    "token_bucket / tail-drop analyzer",
+                    "microburst::evaluate_tail_drop",
                 ),
                 ScenarioName::MtuBlackhole => (
                     "Silent MTU blackhole drop exceeding payload threshold",
-                    "pmtu_evidence (response-validated PMTU)",
+                    "pmtu_evidence::decide_pmtu_evidence",
                 ),
                 ScenarioName::FlapDetect => (
                     "Step-change latency series changepoint detection",
