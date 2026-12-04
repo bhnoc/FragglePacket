@@ -104,4 +104,12 @@ pub mod pci_segmentation;
 pub mod wifi_nl80211;
 pub mod wifi_airtime;
 pub mod wifi_passive;
+pub mod perf_responder;
+pub mod rfc2544;
+pub mod rfc6349;
+pub mod responsiveness;
+pub mod ndt7;
+pub mod rr;
+pub mod dscp_sweep;
+pub mod microburst;
 

@@ -254,6 +254,22 @@ pub enum Commands {
     WifiAirtime(commands::wifi_airtime::WifiAirtimeArgs),
     /// Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS
     WifiPassive(commands::wifi_passive::WifiPassiveArgs),
+    /// Embedded performance responder for active test suites
+    PerfResponder(commands::perf_responder::PerfResponderArgs),
+    /// RFC 2544 throughput, latency, loss, and back-to-back benchmark
+    Rfc2544(commands::rfc2544::Rfc2544Args),
+    /// RFC 6349 TCP throughput, BDP, efficiency, and buffer delay benchmark
+    Rfc6349(commands::rfc6349::Rfc6349Args),
+    /// Working-latency and Roundtrips Per Minute (RPM) benchmark
+    Responsiveness(commands::responsiveness::ResponsivenessArgs),
+    /// M-Lab ndt7 WebSocket-based active WAN speed test client
+    Ndt7(commands::ndt7::Ndt7Args),
+    /// Request/Response (RR) transactional latency benchmark
+    Rr(commands::rr::RrArgs),
+    /// DiffServ DSCP priority degradation and marking survival sweep
+    DscpSweep(commands::dscp_sweep::DscpSweepArgs),
+    /// Microburst queue overflow and tail-drop threshold analysis
+    Microburst(commands::microburst::MicroburstArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -374,6 +390,14 @@ pub fn dispatch(args: Args) {
         Some(Commands::WifiNl80211(a)) => commands::wifi_nl80211::run(&a),
         Some(Commands::WifiAirtime(a)) => commands::wifi_airtime::run(&a),
         Some(Commands::WifiPassive(a)) => commands::wifi_passive::run(&a),
+        Some(Commands::PerfResponder(a)) => commands::perf_responder::run(&a),
+        Some(Commands::Rfc2544(a)) => commands::rfc2544::run(&a),
+        Some(Commands::Rfc6349(a)) => commands::rfc6349::run(&a),
+        Some(Commands::Responsiveness(a)) => commands::responsiveness::run(&a),
+        Some(Commands::Ndt7(a)) => commands::ndt7::run(&a),
+        Some(Commands::Rr(a)) => commands::rr::run(&a),
+        Some(Commands::DscpSweep(a)) => commands::dscp_sweep::run(&a),
+        Some(Commands::Microburst(a)) => commands::microburst::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }
