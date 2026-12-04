@@ -218,7 +218,7 @@ pub fn create_evidence_bundle_full(
 
         let mut stderr_str = String::new();
         if let Ok(mut c) = child {
-            let mut stderr = c.stderr.take();
+            let stderr = c.stderr.take();
             if let Ok(true) = run_with_timeout(c, 5) {
                 if minisig_out.exists() {
                     signed = true;
@@ -249,7 +249,7 @@ pub fn create_evidence_bundle_full(
                 .spawn();
 
             if let Ok(mut c) = child2 {
-                let mut stderr = c.stderr.take();
+                let stderr = c.stderr.take();
                 if let Ok(true) = run_with_timeout(c, 5) {
                     if sig_out.exists() {
                         signed = true;
