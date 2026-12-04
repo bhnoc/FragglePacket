@@ -286,6 +286,14 @@ pub enum Commands {
     ImpairHarness(commands::impair_harness::ImpairHarnessArgs),
     /// Time Domain Reflectometry (TDR) Ethernet cable diagnostics and pair fault detection via ethtool. DISRUPTIVE: drops link during test
     CableTdr(commands::cable_tdr::CableTdrArgs),
+    /// Classify EOS and Palo Alto syslog lines against the log-signatures table and detect mass events
+    InfraSignatures(commands::infra_signatures::InfraSignaturesArgs),
+    /// Port of the poll_compact ZTP state machine as a pure function over device facts and logs
+    InfraZtp(commands::infra_ztp::InfraZtpArgs),
+    /// Correlate switch and firewall evidence against a test window without unverified causal claims
+    InfraCorrelate(commands::infra_correlate::InfraCorrelateArgs),
+    /// Authorized bounded live infrastructure collection via read-only adapter with redaction
+    InfraCollect(commands::infra_collect::InfraCollectArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -422,6 +430,10 @@ pub fn dispatch(args: Args) {
         Some(Commands::VenueRun(a)) => commands::venue_run::run(&a),
         Some(Commands::ImpairHarness(a)) => commands::impair_harness::run(&a),
         Some(Commands::CableTdr(a)) => commands::cable_tdr::run(&a),
+        Some(Commands::InfraSignatures(a)) => commands::infra_signatures::run(&a),
+        Some(Commands::InfraZtp(a)) => commands::infra_ztp::run(&a),
+        Some(Commands::InfraCorrelate(a)) => commands::infra_correlate::run(&a),
+        Some(Commands::InfraCollect(a)) => commands::infra_collect::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

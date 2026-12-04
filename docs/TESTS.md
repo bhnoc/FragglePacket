@@ -132,6 +132,10 @@ evidence cannot support, rather than printing a plausible number.
 | Track 9 | `venue-run` | Run a venue profile scenario with explicit authorization gating and manifest recording |
 | Track 7 | `impair-harness` | Synthetic network impairment test fixture and detector self-validation |
 | Track 8 | `cable-tdr` | Time Domain Reflectometry (TDR) Ethernet cable diagnostics and pair fault detection via ethtool |
+| Track 8 | `infra-signatures` | Classify EOS and Palo Alto syslog lines against the log-signatures table and detect mass events |
+| Track 8 | `infra-ztp` | Port of the poll_compact ZTP state machine as a pure function over device facts and logs |
+| Track 8 | `infra-correlate` | Correlate switch and firewall evidence against a test window without unverified causal claims |
+| Track 8 | `infra-collect` | Authorized bounded live infrastructure collection via read-only adapter with redaction |
 
 ## Legacy and utility subcommands
 

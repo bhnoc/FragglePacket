@@ -1,0 +1,40 @@
+2026-12-03T10:00:01Z sw-access-01 %ZTP-6-INIT: No startup-config found
+2026-12-03T10:00:30Z sw-access-01 %ZTP-6-RETRY: ZTP restarting from the beginning, attempt 1
+2026-12-03T10:01:00Z sw-access-01 %ZTP-6-DHCPv4_CHOSEN: Boot File: https://www.arista.io/ztp/bootstrap
+2026-12-03T10:01:30Z sw-access-01 %ZTP-4-CONFIG_DOWNLOAD_FAIL: Couldn't connect to server
+2026-12-03T10:02:00Z sw-access-01 %ZTP-4-EXEC_SCRIPT_TIMEOUT: 3600 seconds, Unable to talk to NTP daemon
+2026-12-03T10:02:30Z sw-access-01 %ZTP-4-DHCP_NO_INTERFACES_AVAILABLE: No interface has a link
+2026-12-03T10:03:00Z sw-access-01 %DHCPRELEASE: releasing lease on et1
+2026-12-03T10:03:30Z sw-access-01 Received HTTP status code 200 from CloudVision
+2026-12-03T10:04:00Z sw-access-01 %ZTP-6-EXEC_SCRIPT: running bootstrap.py
+2026-12-03T10:04:30Z sw-access-01 Successfully requested CloudVision for config
+2026-12-03T10:05:00Z sw-spine-01 %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet1, changed state to down
+2026-12-03T10:05:30Z sw-spine-01 %LLDP-5-NEIGHBOR_NEW: chassisId 02:00:00:00:00:01 and portId "Ethernet28" added on interface Ethernet1
+2026-12-03T10:06:00Z sw-spine-01 %SPANTREE-6-STABLE_CHANGE: STP instance 0 is now not stable
+2026-12-03T10:06:30Z sw-spine-01 %SPANTREE-6-INTERFACE_DEL: PeerEthernet1
+2026-12-03T10:07:00Z sw-spine-01 %MLAG-4-INTF_INACTIVE_LOCAL: Port-Channel1
+2026-12-03T10:07:30Z sw-spine-01 %LACP-5-FALLBACK_INDIVIDUAL: Port-Channel1
+2026-12-03T10:08:00Z sw-spine-01 %ETH-4-ERRDISABLE: interface-speed error on Ethernet2
+2026-12-03T10:08:30Z sw-spine-01 %ETH-4-PORT_MODE_INCOMPATIBLE_IN_SPEED_GROUP: Ethernet3
+2026-12-03T10:09:00Z sw-spine-01 %FRU-6-TRANSCEIVER_INSERTED: Transceiver for Ethernet1
+2026-12-03T10:10:00Z sw-access-01 %ReloadCauseAgent: Reload Cause 1: Power Loss
+2026-12-03T10:10:30Z sw-access-01 %PWRMGMT-4-INPUT_POWER_LOSS: PowerSupply1
+2026-12-03T10:11:00Z sw-access-01 Reload requested by the user
+2026-12-03T10:12:00Z sw-spine-01 %CONFIG_SESSION_COMMIT_TIMER_STARTED: user cvp timer 0:4:0
+2026-12-03T10:12:30Z sw-spine-01 %CONFIG_SESSION_COMMIT_SUCCESS
+2026-12-03T10:13:00Z sw-spine-01 %CONFIG_SESSION_COMMIT_TIMER_TIMEDOUT
+2026-12-03T10:13:30Z sw-spine-01 %CONFIG_I: by admin on con0
+2026-12-03T10:14:00Z sw-spine-01 %CONFIG_STARTUP: by admin on vty1 (10.0.0.5)
+2026-12-03T10:14:22Z sw-access-01 %CONNECTIVITYMON-5-HOST_UNREACHABLE: Host 10.0.0.1 is unreachable
+2026-12-03T10:14:23Z sw-access-02 %CONNECTIVITYMON-5-HOST_UNREACHABLE: Host 10.0.0.1 is unreachable
+2026-12-03T10:14:24Z sw-access-03 %CONNECTIVITYMON-5-HOST_UNREACHABLE: Host 10.0.0.1 is unreachable
+2026-12-03T10:15:00Z sw-access-01 rsyslogd: cannot connect to 10.1.1.5:514
+2026-12-03T10:15:30Z sw-access-01 %DHCP-4-ADDRESS_ASSIGNMENT_FAIL: Vlan10
+2026-12-03T10:16:00Z palo-fw-01 state-change: Moved from state Active to state Suspended
+2026-12-03T10:16:30Z palo-fw-01 state-change: Moved from state Passive to state Active
+2026-12-03T10:17:00Z palo-fw-01 connect-change: HA1 link is down, HA heartbeat backup is being used to avoid split-brain
+2026-12-03T10:17:30Z palo-fw-01 ha2-link-change Port HA2
+2026-12-03T10:18:00Z palo-fw-01 pair-detected ssh-bootup-keygen
+2026-12-03T10:18:30Z palo-fw-01 event_name = commit, Submitted
+2026-12-03T10:19:00Z sw-access-01 %BGP-5-ADJCHANGE: neighbor 10.255.0.2 Up
+%%%MALFORMED_LINE_WITHOUT_PROPER_TIMESTAMP_OR_HEADER%%%

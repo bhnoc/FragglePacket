@@ -152,6 +152,10 @@ fraggle-packet <cmd> --help
 | `venue-run` | `venue-run [OPTIONS] --profile <PROFILE>` | Run a venue profile scenario with explicit authorization gating and manifest recording |
 | `impair-harness` | `impair-harness [OPTIONS] [ACTION]` | Synthetic network impairment test fixture and detector self-validation |
 | `cable-tdr` | `cable-tdr [OPTIONS]` | Time Domain Reflectometry (TDR) Ethernet cable diagnostics and pair fault detection via ethtool |
+| `infra-signatures` | `infra-signatures [OPTIONS]` | Classify EOS and Palo Alto syslog lines against the log-signatures table and detect mass events |
+| `infra-ztp` | `infra-ztp [OPTIONS]` | Port of the poll_compact ZTP state machine as a pure function over device facts and logs |
+| `infra-correlate` | `infra-correlate [OPTIONS]` | Correlate switch and firewall evidence against a test window without unverified causal claims |
+| `infra-collect` | `infra-collect [OPTIONS]` | Authorized bounded live infrastructure collection via read-only adapter with redaction |
 
 ## Detailed reference: legacy MTU commands
 
@@ -552,6 +556,53 @@ Time Domain Reflectometry (TDR) Ethernet cable diagnostics and pair fault detect
 | `-T, --timeout-secs <TIMEOUT_SECS>` | `15` | Timeout in seconds for ethtool command execution |
 | `--all-pairs` | false | Audit all cable pairs (for profile compatibility) |
 | `--json` | false | Emit JSON output directly |
+
+### infra-signatures
+
+Classify EOS and Palo Alto syslog lines against the log-signatures table and detect mass events.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `--log-file <LOG_FILE>` | None | Path to syslog file (one line per entry, optional epoch-ns prefix 'ns\tline') |
+| `--fixture [<FIXTURE>]` | None | Offline fixture (sample EOS/Palo syslog lines) |
+| `--window-secs <WINDOW_SECS>` | 5 | Mass event detection window in seconds (>=3 distinct devices with same signature class) |
+| `--json` | false | Output JSON format |
+
+### infra-ztp
+
+Port of the poll_compact ZTP state machine as a pure function over device facts and logs.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `--fixture [<FIXTURE>]` | None | Offline JSON fixture containing device facts and parsed log lines |
+| `--json` | false | Output JSON format |
+
+### infra-correlate
+
+Correlate switch and firewall evidence against a test window without unverified causal claims.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `--start <START>` | None | Test window start time in UTC RFC3339 |
+| `--end <END>` | None | Test window end time in UTC RFC3339 |
+| `--switch-logs <SWITCH_LOGS>` | None | Switch syslog evidence file |
+| `--firewall-rows <FIREWALL_ROWS>` | None | Firewall event rows file |
+| `--fixture [<FIXTURE>]` | None | Combined evidence fixture JSON file |
+| `--json` | false | Output JSON format |
+
+### infra-collect
+
+Authorized bounded live infrastructure collection via read-only adapter with redaction.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `--authorize-read-infra <AUTHORIZE_READ_INFRA>` | None | Operator authorization statement. Refuses without this flag |
+| `--out-dir <OUT_DIR>` | None | Directory to write telemetry-v1 JSON files (under temp/ or custom path) |
+| `--from-adapter-json <FROM_ADAPTER_JSON>` | None | Offline replay from captured adapter JSON output |
+| `--timeout-secs <TIMEOUT_SECS>` | 120 | Maximum execution time in seconds for adapter queries before killing child |
+| `--max-devices <MAX_DEVICES>` | 50 | Maximum number of devices to collect |
+| `--json` | false | Output JSON format |
+
 
 
 
