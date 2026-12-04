@@ -150,6 +150,7 @@ fraggle-packet <cmd> --help
 | `venue-scorecard` | `venue-scorecard [OPTIONS] [FILES_OR_DIR]...` | Compute weighted A-F venue audit scorecard with evidence-withholding coverage rules |
 | `diagnose-results` | `diagnose-results [OPTIONS]` | Correlate collected JSON test results against diagnosis rules and emit ranked diagnoses |
 | `venue-run` | `venue-run [OPTIONS] --profile <PROFILE>` | Run a venue profile scenario with explicit authorization gating and manifest recording |
+| `cable-tdr` | `cable-tdr [OPTIONS]` | Time Domain Reflectometry (TDR) Ethernet cable diagnostics and pair fault detection via ethtool |
 
 ## Detailed reference: legacy MTU commands
 
@@ -520,6 +521,21 @@ Run a venue profile scenario with explicit authorization gating and manifest rec
 | `-o, --output-dir <OUTPUT_DIR>` | `results` | Output directory where result JSON files and manifest.json will be saved |
 | `-T, --timeout-secs <TIMEOUT_SECS>` | `30` | Default timeout per step in seconds |
 | `--json` | false | Output JSON manifest to stdout |
+
+### cable-tdr
+
+Time Domain Reflectometry (TDR) Ethernet cable diagnostics and pair fault detection via ethtool. DISRUPTIVE: drops link during test.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `-i, --interface <INTERFACE>` | None | Network interface to test (e.g. eth0). Required for live testing |
+| `--authorize-disruptive <AUTHORIZE_DISRUPTIVE>` | None | Explicit operator authorization statement. cable-tdr drops the link during testing and requires this flag for live execution |
+| `--fixture <FIXTURE>` | None | Offline fixture containing `ethtool --cable-test` output |
+| `--from-fixture <FROM_FIXTURE>` | None | Directory containing fixture files (`cable_test.txt` and optional `ethtool.txt`) |
+| `--ethtool-fixture <ETHTOOL_FIXTURE>` | None | Offline fixture containing `ethtool <iface>` link configuration output for speed/duplex cross-check |
+| `-T, --timeout-secs <TIMEOUT_SECS>` | `15` | Timeout in seconds for ethtool command execution |
+| `--all-pairs` | false | Audit all cable pairs (for profile compatibility) |
+| `--json` | false | Emit JSON output directly |
 
 
 

@@ -123,4 +123,5 @@ pub mod evidence_verify;
 pub mod baseline_diff;
 pub mod venue_scorecard;
 pub mod profile;
+pub mod cable_tdr;
 

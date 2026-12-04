@@ -282,6 +282,8 @@ pub enum Commands {
     DiagnoseResults(commands::diagnose_results::DiagnoseResultsArgs),
     /// Run a venue profile scenario with explicit authorization gating and manifest recording
     VenueRun(commands::venue_run::VenueRunArgs),
+    /// Time Domain Reflectometry (TDR) Ethernet cable diagnostics and pair fault detection via ethtool. DISRUPTIVE: drops link during test
+    CableTdr(commands::cable_tdr::CableTdrArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -416,6 +418,7 @@ pub fn dispatch(args: Args) {
         Some(Commands::VenueScorecard(a)) => commands::venue_scorecard::run(&a),
         Some(Commands::DiagnoseResults(a)) => commands::diagnose_results::run(&a),
         Some(Commands::VenueRun(a)) => commands::venue_run::run(&a),
+        Some(Commands::CableTdr(a)) => commands::cable_tdr::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

@@ -1,0 +1,7 @@
+Cable test for device lan2.
+Pair: 0, result: OK
+Pair: 1, result: OK
+Pair: 2, result: Open Circuit
+Pair: 3, result: Open Circuit
+Pair: 2, fault length: 14.40m
+Pair: 3, fault length: 15.20m

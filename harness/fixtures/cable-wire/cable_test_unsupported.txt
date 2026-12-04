@@ -1,0 +1,2 @@
+netlink error: Operation not supported
+Cannot start cable test: Operation not supported

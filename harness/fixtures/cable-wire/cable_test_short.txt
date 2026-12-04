@@ -1,0 +1,7 @@
+Cable test completed for device eth1.
+Pair A code OK
+Pair B code Short within Pair
+Pair B, fault length: 2.10m
+Pair C code Impedance Mismatch
+Pair C, fault length: 5.30m
+Pair D code OK

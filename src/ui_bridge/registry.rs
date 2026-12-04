@@ -393,6 +393,7 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "venue-scorecard", bucket: Bucket::Tools, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: Some("GAP-073"), summary: "Compute weighted A-F venue audit scorecard with evidence-withholding coverage rules" },
     Cmd { name: "diagnose-results", bucket: Bucket::Tools, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Correlate collected JSON test results against diagnosis rules and emit ranked diagnoses" },
     Cmd { name: "venue-run", bucket: Bucket::Tools, required_inputs: &["PROFILE"], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Run a venue profile scenario with explicit authorization gating and manifest recording" },
+    Cmd { name: "cable-tdr", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::LinuxForLiveSampling, needs_privilege: true, gaps: None, summary: "Time Domain Reflectometry (TDR) Ethernet cable diagnostics and pair fault detection via ethtool" },
 ];
 
 /// Commands in one bucket, in declaration order.
