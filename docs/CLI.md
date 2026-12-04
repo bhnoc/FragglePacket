@@ -150,6 +150,7 @@ fraggle-packet <cmd> --help
 | `venue-scorecard` | `venue-scorecard [OPTIONS] [FILES_OR_DIR]...` | Compute weighted A-F venue audit scorecard with evidence-withholding coverage rules |
 | `diagnose-results` | `diagnose-results [OPTIONS]` | Correlate collected JSON test results against diagnosis rules and emit ranked diagnoses |
 | `venue-run` | `venue-run [OPTIONS] --profile <PROFILE>` | Run a venue profile scenario with explicit authorization gating and manifest recording |
+| `impair-harness` | `impair-harness [OPTIONS] [ACTION]` | Synthetic network impairment test fixture and detector self-validation |
 
 ## Detailed reference: legacy MTU commands
 
@@ -520,6 +521,22 @@ Run a venue profile scenario with explicit authorization gating and manifest rec
 | `-o, --output-dir <OUTPUT_DIR>` | `results` | Output directory where result JSON files and manifest.json will be saved |
 | `-T, --timeout-secs <TIMEOUT_SECS>` | `30` | Default timeout per step in seconds |
 | `--json` | false | Output JSON manifest to stdout |
+
+### impair-harness
+
+Synthetic network impairment test fixture and detector self-validation.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `--scenario <SCENARIO>` | `all` | Scenario to run (`loss`, `bursty_loss`, `delay_jitter`, `reorder`, `duplicate`, `rate_limit`, `mtu_blackhole`, `flap_detect`, `insufficient_samples`, or `all`) |
+| `--backend <BACKEND>` | `rust` | Backend to use: `rust` (in-process loopback proxy) or `netns` (Linux netns/veth/tc-netem) |
+| `--quick` | false | Short/quick mode with reduced sample counts for fast CI verification |
+| `--seed <SEED>` | `42` | PRNG seed for deterministic impairment generation |
+| `--repeats <REPEATS>` | `20` | Number of seeded repeats for CI coverage validation |
+| `--authorize-root` | false | Authorize root execution (refuses execution without this flag) |
+| `--list` | false | List all known scenarios |
+| `--json` | false | Output results in JSON format |
+
 
 
 

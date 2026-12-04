@@ -282,6 +282,8 @@ pub enum Commands {
     DiagnoseResults(commands::diagnose_results::DiagnoseResultsArgs),
     /// Run a venue profile scenario with explicit authorization gating and manifest recording
     VenueRun(commands::venue_run::VenueRunArgs),
+    /// Run synthetic impairment test fixtures and validate detector verdicts
+    ImpairHarness(commands::impair_harness::ImpairHarnessArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -416,6 +418,7 @@ pub fn dispatch(args: Args) {
         Some(Commands::VenueScorecard(a)) => commands::venue_scorecard::run(&a),
         Some(Commands::DiagnoseResults(a)) => commands::diagnose_results::run(&a),
         Some(Commands::VenueRun(a)) => commands::venue_run::run(&a),
+        Some(Commands::ImpairHarness(a)) => commands::impair_harness::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

@@ -270,6 +270,7 @@ description is the authoritative reference.
 
 | `diagnose-results` | Correlate collected JSON test results against diagnosis rules and emit ranked diagnoses |
 | `venue-run` | Run a venue profile scenario with explicit authorization gating and manifest recording |
+| `impair-harness` | Synthetic network impairment test fixture and detector self-validation |
 
 Shared top-level flags apply to the legacy MTU commands: `--target`, `--min`, `--max`, `--timeout-ms`, `--retries`. Full flag table in [docs/CLI.md](docs/CLI.md).
 

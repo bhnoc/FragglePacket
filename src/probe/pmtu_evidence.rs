@@ -85,23 +85,32 @@ pub struct PmtuEvidence {
     pub verdict: String,
 }
 
+/// Pure decision function evaluating path MTU sweep results.
+/// Returns (largest_confirmed_payload, smallest_unanswered_payload).
+pub fn decide_pmtu_evidence(sizes: &[SizeResult]) -> (Option<usize>, Option<usize>) {
+    let largest_confirmed = sizes
+        .iter()
+        .filter(|s| s.outcome.is_path_evidence())
+        .map(|s| s.size)
+        .max();
+    let smallest_unanswered = sizes
+        .iter()
+        .filter(|s| matches!(s.outcome, SizeOutcome::NoResponse | SizeOutcome::IcmpTooBig))
+        .map(|s| s.size)
+        .min();
+
+    (largest_confirmed, smallest_unanswered)
+}
+
 impl PmtuEvidence {
     pub fn largest_confirmed(&self) -> Option<usize> {
-        self.sizes
-            .iter()
-            .filter(|s| s.outcome.is_path_evidence())
-            .map(|s| s.size)
-            .max()
-        }
+        decide_pmtu_evidence(&self.sizes).0
+    }
 
     /// Smallest size that produced no response, which bounds where the path
     /// ceiling may lie once something below it is confirmed.
     pub fn smallest_unanswered(&self) -> Option<usize> {
-        self.sizes
-            .iter()
-            .filter(|s| matches!(s.outcome, SizeOutcome::NoResponse | SizeOutcome::IcmpTooBig))
-            .map(|s| s.size)
-            .min()
+        decide_pmtu_evidence(&self.sizes).1
     }
 }
 
