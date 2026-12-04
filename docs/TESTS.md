@@ -3,19 +3,19 @@
 Three separate things ship in this binary, and conflating them is how a reader
 concludes a capability exists when it does not:
 
-1. **119 subcommands** — the real capability surface. 59 of them close a
+1. **121 subcommands** — the real capability surface. 59 of them close a
    specific numbered gap from the field investigation and carry that gap's
    acceptance criteria in their `--help` and module doc comment.
 2. **19 `NetworkTest` trait impls** — the older in-process framework driven by
    `fraggle-packet test`, the TUI Test Panel, and the desktop Tests panel.
-   Both UIs additionally expose **all 119 subcommands** through a registry-driven
+   Both UIs additionally expose **all 121 subcommands** through a registry-driven
    command browser (TUI `[C]`, desktop **Commands** tab), grouped by the same
    buckets used above. Availability is declared per command, so one whose live
    sampling needs macOS shows as ingest-only and one that cannot run on this host
    is disabled with the reason rather than failing when clicked. Commands that
    need arguments are prompted for them (TUI `[i]`, desktop form fields) and
    validated before the run, so an empty field or a missing file is refused up
-   front instead of becoming a CLI error to decode. **113 of 119** emit `--json`;
+   front instead of becoming a CLI error to decode. **115 of 121** emit `--json`;
    the other six (`tui`, `serve`, `dsl-demo`, `fuzz`, `replay`, `probe`) are
    interactive, long-running, or produce a file rather than a result document.
 3. **1063 harness checks** (`harness/acid.sh`) — the ratchet that proves the
@@ -128,6 +128,8 @@ evidence cannot support, rather than printing a plausible number.
 | Track 9 | `baseline-diff` | Compare pre-event baseline vs during-event results per metric with sample gating |
 | Track 9 | `venue-scorecard` | Compute weighted A-F venue audit scorecard with evidence-withholding coverage rules |
 
+| Track 9 | `diagnose-results` | Correlate collected JSON test results against diagnosis rules and emit ranked diagnoses |
+| Track 9 | `venue-run` | Run a venue profile scenario with explicit authorization gating and manifest recording |
 
 ## Legacy and utility subcommands
 

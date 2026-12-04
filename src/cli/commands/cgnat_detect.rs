@@ -29,6 +29,10 @@ pub struct CgnatDetectArgs {
     #[arg(long)]
     pub mock_loopback: bool,
 
+    /// Set the mock scenario: 'clean' or 'cgnat' (default if mock-loopback is passed but scenario omitted).
+    #[arg(long)]
+    pub mock_scenario: Option<String>,
+
     /// Retain raw identifiers (disable default redaction of public IPs).
     #[arg(long)]
     pub reveal: bool,
@@ -40,7 +44,11 @@ pub struct CgnatDetectArgs {
 
 pub fn run(args: &CgnatDetectArgs) {
     let _mock_guard = if args.mock_loopback {
-        let mock_addr = "100.64.10.20:45678".parse::<SocketAddr>().unwrap();
+        let ip = match args.mock_scenario.as_deref() {
+            Some("clean") => "198.51.100.10:45678",
+            _ => "100.64.10.20:45678",
+        };
+        let mock_addr = ip.parse::<SocketAddr>().unwrap();
         Some(MockStunServer::start(mock_addr))
     } else {
         None

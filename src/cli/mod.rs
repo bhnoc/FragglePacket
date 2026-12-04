@@ -278,6 +278,10 @@ pub enum Commands {
     BaselineDiff(commands::baseline_diff::BaselineDiffArgs),
     /// Compute weighted A-F venue audit scorecard with evidence-withholding coverage rules
     VenueScorecard(commands::venue_scorecard::VenueScorecardArgs),
+    /// Correlate collected JSON test results against diagnosis rules and emit ranked diagnoses
+    DiagnoseResults(commands::diagnose_results::DiagnoseResultsArgs),
+    /// Run a venue profile scenario with explicit authorization gating and manifest recording
+    VenueRun(commands::venue_run::VenueRunArgs),
 }
 
 pub fn dispatch(args: Args) {
@@ -410,6 +414,8 @@ pub fn dispatch(args: Args) {
         Some(Commands::EvidenceVerify(a)) => commands::evidence_verify::run(&a),
         Some(Commands::BaselineDiff(a)) => commands::baseline_diff::run(&a),
         Some(Commands::VenueScorecard(a)) => commands::venue_scorecard::run(&a),
+        Some(Commands::DiagnoseResults(a)) => commands::diagnose_results::run(&a),
+        Some(Commands::VenueRun(a)) => commands::venue_run::run(&a),
         None => {
             let _ = crate::tui_app::run_tui();
         }

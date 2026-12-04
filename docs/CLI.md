@@ -14,7 +14,7 @@ Enumeration matches the clap derive in `main.rs`. Global flags appear on the roo
 
 ## Complete subcommand index
 
-All 119 subcommands, generated from `fraggle-packet --help` and each
+All 121 subcommands, generated from `fraggle-packet --help` and each
 subcommand's own `--help`, so this table cannot drift from the binary. The
 `### ` sections below cover the legacy MTU commands in flag-level detail; the
 GAP-numbered commands carry their full contract in `--help` and in the
@@ -136,6 +136,7 @@ fraggle-packet <cmd> --help
 | `wifi-nl80211` | `wifi-nl80211 [OPTIONS]` | Linux nl80211 station, survey, and scan telemetry inspection |
 | `wifi-airtime` | `wifi-airtime [OPTIONS]` | Wi-Fi airtime and scan analysis: beacon tax, BSS Load, co-channel overlap, 6 GHz RNR |
 | `wifi-passive` | `wifi-passive [OPTIONS]` | Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS |
+<<<<<<< HEAD
 | `perf-responder` | `perf-responder [OPTIONS]` | Embedded performance responder for active test suites |
 | `rfc2544` | `rfc2544 [OPTIONS]` | RFC 2544 throughput, latency, loss, and back-to-back benchmark |
 | `rfc6349` | `rfc6349 [OPTIONS]` | RFC 6349 TCP throughput, BDP, efficiency, and buffer delay benchmark |
@@ -149,6 +150,10 @@ fraggle-packet <cmd> --help
 | `baseline-diff` | `baseline-diff [OPTIONS]` | Compare pre-event baseline vs during-event results per metric with sample gating |
 | `venue-scorecard` | `venue-scorecard [OPTIONS] [FILES_OR_DIR]...` | Compute weighted A-F venue audit scorecard with evidence-withholding coverage rules |
 
+=======
+| `diagnose-results` | `diagnose-results [OPTIONS]` | Correlate collected JSON test results against diagnosis rules and emit ranked diagnoses |
+| `venue-run` | `venue-run [OPTIONS] --profile <PROFILE>` | Run a venue profile scenario with explicit authorization gating and manifest recording |
+>>>>>>> venue/rules-profiles
 
 ## Detailed reference: legacy MTU commands
 
@@ -444,6 +449,7 @@ Passive 802.11 monitor-mode frame analysis: deauth flood, evil twin, retry, FCS.
 | `--show-ids` | false | Show raw MAC and SSID identifiers instead of salted labels |
 | `--json` | false | Output report as JSON |
 
+<<<<<<< HEAD
 ### evidence-bundle
 
 Create a tamper-evident evidence bundle with SHA-256 manifest and optional signature.
@@ -495,6 +501,32 @@ Compute weighted A-F venue audit scorecard with evidence-withholding coverage ru
 | `--junit <JUNIT>` | None | Write JUnit XML report to file |
 | `--json` | false | Emit result as JSON |
 
+=======
+### diagnose-results
+
+Correlate collected JSON test results against diagnosis rules and emit ranked diagnoses.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `-d, --dir <DIR>` | `.` | Directory containing result JSON files to correlate |
+| `-f, --format <FORMAT>` | `text` | Output format (text, json, junit, sarif) |
+| `--json` | false | Emit JSON output directly |
+| `--junit <JUNIT>` | None | Write JUnit XML report to specified file |
+| `--sarif <SARIF>` | None | Write SARIF 2.1.0 report to specified file |
+
+### venue-run
+
+Run a venue profile scenario with explicit authorization gating and manifest recording.
+
+| Flag | Default | Notes |
+| --- | --- | --- |
+| `-p, --profile <PROFILE>` | None | Venue profile name (lite, standard, full, wired-only, wireless-heavy, broadcast, retail) or path |
+| `-a, --authorize <AUTHORIZE>` | None | Explicitly authorized action classes: active-probe, broadcast, disruptive, root |
+| `-v, --vars <VARS>` | None | Variable bindings in KEY=VALUE format |
+| `-o, --output-dir <OUTPUT_DIR>` | `results` | Output directory where result JSON files and manifest.json will be saved |
+| `-T, --timeout-secs <TIMEOUT_SECS>` | `30` | Default timeout per step in seconds |
+| `--json` | false | Output JSON manifest to stdout |
+>>>>>>> venue/rules-profiles
 
 
 

@@ -117,4 +117,6 @@ pub mod evidence_verify;
 pub mod baseline_diff;
 pub mod venue_scorecard;
 
+pub mod diagnose_results;
+pub mod venue_run;
 
