@@ -31,47 +31,47 @@ check_contains "staleness note mentions freshness rule" "freshness rule" bash -c
 
 # --- 3. Telemetry Ingest Device Classes & Rules ---
 # Switch port: duplex mismatch and FCS without flap
-switch_out="$("$BIN" ingest --file "$FIXTURES/switch_port.json" 2>&1)"
+switch_out="$("$BIN" ingest --max-age-secs 3153600000 --file "$FIXTURES/switch_port.json" 2>&1)"
 check_contains "detects duplex mismatch from late collisions" "Late collisions detected" bash -c 'printf "%s" "$1"' _ "$switch_out"
 check_contains "detects FCS errors without link flap" "fcs_errors_without_flap" bash -c 'printf "%s" "$1"' _ "$switch_out"
 
 # AP radio: firmware version skew
-ap_out="$("$BIN" ingest --file "$FIXTURES/ap_radio.json" 2>&1)"
+ap_out="$("$BIN" ingest --max-age-secs 3153600000 --file "$FIXTURES/ap_radio.json" 2>&1)"
 check_contains "detects firmware version skew" "firmware_version_skew" bash -c 'printf "%s" "$1"' _ "$ap_out"
 
 # Client table: ghost clients
-client_out="$("$BIN" ingest --file "$FIXTURES/client_table.json" 2>&1)"
+client_out="$("$BIN" ingest --max-age-secs 3153600000 --file "$FIXTURES/client_table.json" 2>&1)"
 check_contains "detects ghost clients" "ghost_clients" bash -c 'printf "%s" "$1"' _ "$client_out"
 
 # DHCP scope: scope exhaustion
-dhcp_out="$("$BIN" ingest --file "$FIXTURES/dhcp_scope.json" 2>&1)"
+dhcp_out="$("$BIN" ingest --max-age-secs 3153600000 --file "$FIXTURES/dhcp_scope.json" 2>&1)"
 check_contains "detects DHCP scope exhaustion" "dhcp_scope_exhaustion" bash -c 'printf "%s" "$1"' _ "$dhcp_out"
 
 # PoE budget: power denied events and budget exhaustion
-poe_out="$("$BIN" ingest --file "$FIXTURES/poe_budget.json" 2>&1)"
+poe_out="$("$BIN" ingest --max-age-secs 3153600000 --file "$FIXTURES/poe_budget.json" 2>&1)"
 check_contains "detects PoE budget exhaustion and deny events" "poe_budget_exhaustion" bash -c 'printf "%s" "$1"' _ "$poe_out"
 
 # STP state: TCN storm
-stp_out="$("$BIN" ingest --file "$FIXTURES/stp_state.json" 2>&1)"
+stp_out="$("$BIN" ingest --max-age-secs 3153600000 --file "$FIXTURES/stp_state.json" 2>&1)"
 check_contains "detects STP topology change storm" "stp_topology_change_storm" bash -c 'printf "%s" "$1"' _ "$stp_out"
 
 # MAC table: MAC flap and table capacity
-mac_out="$("$BIN" ingest --file "$FIXTURES/mac_table.json" 2>&1)"
+mac_out="$("$BIN" ingest --max-age-secs 3153600000 --file "$FIXTURES/mac_table.json" 2>&1)"
 check_contains "detects MAC flap" "mac_flap" bash -c 'printf "%s" "$1"' _ "$mac_out"
 check_contains "detects MAC table capacity limit" "mac_table_capacity" bash -c 'printf "%s" "$1"' _ "$mac_out"
 
 # Device system: clock drift
-clock_out="$("$BIN" ingest --file "$FIXTURES/device_system.json" 2>&1)"
+clock_out="$("$BIN" ingest --max-age-secs 3153600000 --file "$FIXTURES/device_system.json" 2>&1)"
 check_contains "detects device clock offset and ntp unsynced" "device_clock_offset" bash -c 'printf "%s" "$1"' _ "$clock_out"
 
 # Syslog events: mnemonic matcher
-syslog_out="$("$BIN" ingest --file "$FIXTURES/syslog_events.json" 2>&1)"
+syslog_out="$("$BIN" ingest --max-age-secs 3153600000 --file "$FIXTURES/syslog_events.json" 2>&1)"
 check_contains "syslog matches err-disable" "syslog_err-disable" bash -c 'printf "%s" "$1"' _ "$syslog_out"
 check_contains "syslog matches mac-flap" "syslog_mac-flap" bash -c 'printf "%s" "$1"' _ "$syslog_out"
 check_contains "syslog matches poe-deny" "syslog_poe-deny" bash -c 'printf "%s" "$1"' _ "$syslog_out"
 
 # --- 4. Intent vs Observed Drift ---
-drift_out="$("$BIN" drift --intent "$FIXTURES/intent.json" --observed "$FIXTURES/observed_drift.json" 2>&1)"
+drift_out="$("$BIN" drift --max-age-secs 3153600000 --intent "$FIXTURES/intent.json" --observed "$FIXTURES/observed_drift.json" 2>&1)"
 check_contains "detects access VLAN drift" "access_vlan_drift" bash -c 'printf "%s" "$1"' _ "$drift_out"
 check_contains "detects MTU drift" "mtu_drift" bash -c 'printf "%s" "$1"' _ "$drift_out"
 check_contains "detects trunk allowed VLANs drift" "trunk_allowed_vlans_drift" bash -c 'printf "%s" "$1"' _ "$drift_out"
@@ -80,10 +80,10 @@ check_contains "withholds drift rule when required fields absent" "WITHHELD" bas
 
 # --- 5. JSON Output Format ---
 check_json_field "ingest json carries files_scanned" "files_scanned" \
-    "$BIN" ingest --file "$FIXTURES/switch_port.json" --json
+    "$BIN" ingest --max-age-secs 3153600000 --file "$FIXTURES/switch_port.json" --json
 check_json_field "ingest json carries findings array" "file_results.0.findings.0.rule" \
-    "$BIN" ingest --file "$FIXTURES/switch_port.json" --json
+    "$BIN" ingest --max-age-secs 3153600000 --file "$FIXTURES/switch_port.json" --json
 check_json_field "drift json carries total_drift_findings" "total_drift_findings" \
-    "$BIN" drift --intent "$FIXTURES/intent.json" --observed "$FIXTURES/observed_drift.json" --json
+    "$BIN" drift --max-age-secs 3153600000 --intent "$FIXTURES/intent.json" --observed "$FIXTURES/observed_drift.json" --json
 check_json_field "drift json carries results" "results.0.findings.0.rule" \
-    "$BIN" drift --intent "$FIXTURES/intent.json" --observed "$FIXTURES/observed_drift.json" --json
+    "$BIN" drift --max-age-secs 3153600000 --intent "$FIXTURES/intent.json" --observed "$FIXTURES/observed_drift.json" --json
