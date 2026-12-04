@@ -2,7 +2,7 @@
 
 FragglePacket is a Rust network diagnostics suite that combines active path probing, packet fuzzing, PCAP replay, staged HTTPS analysis, and a rule-based diagnosis engine behind a CLI, a terminal UI, and a Dioxus desktop GUI.
 
-**107 subcommands**, 58 of which close a specific gap found during real network investigations. **1063 harness checks** gate the behaviour.
+**119 subcommands**, 59 of which close a specific gap found during real network investigations. **1063 harness checks** gate the behaviour.
 
 The design rule everything else follows: *a figure that cannot be substantiated is withheld, not printed with a caveat.* A silent probe is missing evidence, never a passing result; two sources that disagree produce a finding rather than a winner; and a figure derived from a stale input is not reported as current. See [docs/TESTS.md](docs/TESTS.md) for the full capability map, including [what this tool deliberately cannot do](docs/TESTS.md#what-this-tool-deliberately-cannot-do).
 
@@ -131,7 +131,7 @@ to the TUI if the desktop binary is missing.
 
 ## fraggle-packet CLI subcommands
 
-107 subcommands. Names and one-line purposes below come straight from
+119 subcommands. Names and one-line purposes below come straight from
 `fraggle-packet --help`; per-flag detail is in [docs/CLI.md](docs/CLI.md) and each
 subcommand's own `--help`.
 
@@ -263,6 +263,11 @@ description is the authoritative reference.
 | `rr` | Request/Response (RR) transactional latency benchmark |
 | `dscp-sweep` | DiffServ DSCP priority degradation and marking survival sweep |
 | `microburst` | Microburst queue overflow and tail-drop threshold analysis |
+| `evidence-bundle` | Create a tamper-evident evidence bundle with SHA-256 manifest and optional signature |
+| `evidence-verify` | Re-hash an evidence bundle and detect tampered, missing, or unmanifested files |
+| `baseline-diff` | Compare pre-event baseline vs during-event results per metric with sample gating |
+| `venue-scorecard` | Compute weighted A-F venue audit scorecard with evidence-withholding coverage rules |
+
 
 Shared top-level flags apply to the legacy MTU commands: `--target`, `--min`, `--max`, `--timeout-ms`, `--retries`. Full flag table in [docs/CLI.md](docs/CLI.md).
 

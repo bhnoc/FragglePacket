@@ -56,5 +56,9 @@ dirs = "5.0"
 # Async utilities
 futures-util = "0.3"
 
+# Hashing and hex (already locked in Cargo.lock)
+sha2 = "0.10"
+hex = "0.4"
+
 [target.'cfg(target_os = "linux")'.dependencies]
 users = "0.11"

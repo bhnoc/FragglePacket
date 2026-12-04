@@ -387,6 +387,10 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "rr", bucket: Bucket::Throughput, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Request/Response (RR) transactional latency benchmark" },
     Cmd { name: "dscp-sweep", bucket: Bucket::Throughput, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "DiffServ DSCP priority degradation and marking survival sweep" },
     Cmd { name: "microburst", bucket: Bucket::Throughput, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Microburst queue overflow and tail-drop threshold analysis" },
+    Cmd { name: "evidence-bundle", bucket: Bucket::Tools, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Create a tamper-evident evidence bundle with SHA-256 manifest and optional signature" },
+    Cmd { name: "evidence-verify", bucket: Bucket::Tools, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Re-hash an evidence bundle and detect tampered, missing, or unmanifested files" },
+    Cmd { name: "baseline-diff", bucket: Bucket::Tools, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Compare pre-event baseline vs during-event results per metric with sample gating" },
+    Cmd { name: "venue-scorecard", bucket: Bucket::Tools, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: Some("GAP-073"), summary: "Compute weighted A-F venue audit scorecard with evidence-withholding coverage rules" },
 ];
 
 /// Commands in one bucket, in declaration order.

@@ -117,4 +117,9 @@ pub mod ndt7;
 pub mod rr;
 pub mod dscp_sweep;
 pub mod microburst;
+pub mod result_reader;
+pub mod evidence_bundle;
+pub mod evidence_verify;
+pub mod baseline_diff;
+pub mod venue_scorecard;
 
