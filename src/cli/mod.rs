@@ -302,6 +302,10 @@ pub fn dispatch(args: Args) {
     println!("{}", "=".repeat(60).blue());
     println!();
 
+    if let Some(w) = tunnel_route_warning(std::env::args().skip(1).find(|a| !a.starts_with('-')).as_deref()) {
+        eprintln!("{} {}", "!".yellow().bold(), w);
+    }
+
     let global = &args.global;
 
     match args.command {
@@ -437,5 +441,56 @@ pub fn dispatch(args: Args) {
         None => {
             let _ = crate::tui_app::run_tui();
         }
+    }
+}
+
+/// Subcommands that read files or fixtures and never send traffic, so the route is irrelevant.
+const OFFLINE_COMMANDS: &[&str] = &[
+    "ingest", "drift", "infra-signatures", "infra-ztp", "infra-correlate", "infra-collect",
+    "evidence-bundle", "evidence-verify", "baseline-diff", "venue-scorecard", "diagnose-results",
+    "impair-harness", "flap-detect", "burst-analysis", "pcap-report", "iperf-analyze", "report",
+    "policy-manifest", "privilege-status", "help", "tui", "serve", "dsl-demo", "wifi-airtime",
+    "wifi-nl80211", "counter-linux", "wired-edge", "process-model",
+];
+
+/// Warns when the default route is a VPN/tunnel interface. Targets reached through the default
+/// route are then measured through the tunnel, not through the physical network under test.
+/// Returns None for offline commands, when no route can be read, or when the route is physical.
+pub fn tunnel_route_warning(subcommand: Option<&str>) -> Option<String> {
+    if subcommand.map(|c| OFFLINE_COMMANDS.contains(&c)).unwrap_or(false) {
+        return None;
+    }
+    let route = fraggle_packet::load_guard::detect_default_route().ok()?;
+    tunnel_warning_text(&route.interface, route.is_tunnel)
+}
+
+fn tunnel_warning_text(interface: &str, is_tunnel: bool) -> Option<String> {
+    if !is_tunnel {
+        return None;
+    }
+    Some(format!(
+        "default route is the tunnel {interface}: targets that use the default route are measured THROUGH the tunnel, not the local network. Results describe the tunnel path unless the command binds a physical interface."
+    ))
+}
+
+#[cfg(test)]
+mod tunnel_warning_tests {
+    use super::*;
+
+    #[test]
+    fn tunnel_default_route_warns_and_names_the_interface() {
+        let w = tunnel_warning_text("utun7", true).unwrap();
+        assert!(w.contains("utun7") && w.contains("THROUGH the tunnel"), "{w}");
+    }
+
+    #[test]
+    fn physical_default_route_is_silent() {
+        assert!(tunnel_warning_text("en0", false).is_none());
+    }
+
+    #[test]
+    fn offline_commands_never_warn() {
+        assert!(tunnel_route_warning(Some("ingest")).is_none());
+        assert!(tunnel_route_warning(Some("infra-signatures")).is_none());
     }
 }
