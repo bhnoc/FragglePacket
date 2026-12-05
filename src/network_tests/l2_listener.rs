@@ -142,6 +142,13 @@ pub fn analyse(frames: &[ParsedL2Frame], params: &L2ListenerParams, live_duratio
 
     if !findings.is_empty() {
         status = L2ListenerStatus::AnomalyDetected;
+    } else if !frames.is_empty() && stp_bpdu_count == 0 && lldp_count == 0 && cdp_count == 0 {
+        status = L2ListenerStatus::Withheld;
+        withheld_reason = Some(format!(
+            "Observation window ({:.2}s) held no STP, LLDP or CDP frames ({} other frames); a quiet window cannot show the spanning tree is stable. Wi-Fi clients and ports that drop link-local multicast never see these frames, so listen on a wired port",
+            duration_secs,
+            frames.len()
+        ));
     } else if frames.is_empty() || !stp_window_met || !lldp_window_met {
         status = L2ListenerStatus::Withheld;
         if frames.is_empty() {
@@ -240,7 +247,7 @@ mod tests {
         let verdict = analyse(&frames, &params, None);
         assert_eq!(verdict.status, L2ListenerStatus::Withheld);
         assert!(verdict.findings.is_empty());
-        assert!(verdict.withheld_reason.unwrap().contains("LLDP/CDP"));
+        assert!(verdict.withheld_reason.unwrap().contains("LLDP or CDP"));
     }
 
     #[test]
@@ -252,7 +259,21 @@ mod tests {
                 vlan_id: None,
                 ether_type: 0x0806,
                 timestamp_offset: Duration::ZERO,
-                payload: L2Payload::Raw(vec![]),
+                payload: L2Payload::Stp(StpBpdu {
+                    protocol_id: 0,
+                    version: 0,
+                    bpdu_type: 0x00,
+                    flags: 0,
+                    root_id: None,
+                    root_path_cost: None,
+                    bridge_id: None,
+                    port_id: None,
+                    message_age: None,
+                    max_age: None,
+                    hello_time: None,
+                    forward_delay: None,
+                    is_tcn: false,
+                }),
             },
             ParsedL2Frame {
                 src_mac: [0x00, 0x11, 0x22, 0x33, 0x44, 0x55],
@@ -268,5 +289,20 @@ mod tests {
         assert_eq!(verdict.status, L2ListenerStatus::Pass);
         assert!(verdict.findings.is_empty());
         assert!(verdict.withheld_reason.is_none());
+    }
+
+    #[test]
+    fn arp_only_capture_without_stp_lldp_or_cdp_is_withheld_not_pass() {
+        let frame = |t: u64| ParsedL2Frame {
+            src_mac: [0x00, 0x11, 0x22, 0x33, 0x44, 0x55],
+            dst_mac: [0xff, 0xff, 0xff, 0xff, 0xff, 0xff],
+            vlan_id: None,
+            ether_type: 0x0806,
+            timestamp_offset: Duration::from_secs(t),
+            payload: L2Payload::Raw(vec![]),
+        };
+        let verdict = analyse(&[frame(0), frame(60)], &L2ListenerParams::default(), None);
+        assert_eq!(verdict.status, L2ListenerStatus::Withheld);
+        assert!(verdict.withheld_reason.unwrap().contains("held no STP, LLDP or CDP"));
     }
 }

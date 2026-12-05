@@ -203,6 +203,12 @@ pub fn analyse(frames: &[ParsedL2Frame], params: &DhcpSanityParams, live_duratio
         ));
     } else if !findings.is_empty() {
         status = DhcpSanityStatus::AnomalyDetected;
+    } else if total_packets == 0 {
+        status = DhcpSanityStatus::Withheld;
+        withheld_reason = Some(format!(
+            "no DHCP packets were captured in {:.2}s; a window with no DHCP traffic cannot show that offers, routes and servers are sane. Re-run while a client renews its lease",
+            duration_secs
+        ));
     }
 
     DhcpSanityVerdict {
@@ -213,5 +219,31 @@ pub fn analyse(frames: &[ParsedL2Frame], params: &DhcpSanityParams, live_duratio
         servers: server_map.into_values().collect(),
         findings,
         withheld_reason,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::network_tests::l2_frames::{L2Payload, ParsedL2Frame};
+    use std::time::Duration;
+
+    fn arp_frame(t: u64) -> ParsedL2Frame {
+        ParsedL2Frame {
+            src_mac: [0x00, 0x11, 0x22, 0x33, 0x44, 0x55],
+            dst_mac: [0xff; 6],
+            vlan_id: None,
+            ether_type: 0x0806,
+            timestamp_offset: Duration::from_secs(t),
+            payload: L2Payload::Raw(vec![]),
+        }
+    }
+
+    #[test]
+    fn a_long_capture_with_no_dhcp_packets_is_withheld_not_pass() {
+        let verdict = analyse(&[arp_frame(0), arp_frame(40)], &DhcpSanityParams::default(), None);
+        assert_eq!(verdict.total_dhcp_packets, 0);
+        assert_eq!(verdict.status, DhcpSanityStatus::Withheld);
+        assert!(verdict.withheld_reason.unwrap().contains("no DHCP packets"));
     }
 }
