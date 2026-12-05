@@ -273,13 +273,22 @@ pub fn detect_cgnat(
         reasons.push("no gateway, WAN IP, or STUN server provided for audit".to_string());
         "NoEvidence".to_string()
     } else if let Some(ref sa) = stun_audit {
-        if !sa.query_success && gateway_audit.is_none() && wan_audit.is_none() {
-            "NoEvidence".to_string()
-        } else {
+        // A gateway address alone never shows how many NATs sit upstream, so a failed STUN
+        // query leaves the question open whatever the gateway looks like.
+        if sa.query_success {
             "not detected".to_string()
+        } else {
+            reasons.push("STUN query failed; the gateway address alone cannot show NAT depth".to_string());
+            "NoEvidence".to_string()
         }
     } else {
-        "not detected".to_string()
+        // Only a gateway and/or a WAN address was given and neither pointed at CGNAT. A private
+        // gateway proves nothing about what lies beyond it, so this is missing evidence.
+        reasons.push(
+            "only an address was inspected: a private gateway cannot show NAT depth; pass --stun-server or --wan-ip to measure the public mapping"
+                .to_string(),
+        );
+        "NoEvidence".to_string()
     };
 
     CgnatReport {
@@ -392,6 +401,22 @@ mod tests {
         let wan = "198.51.100.1".parse::<IpAddr>().unwrap();
         let report = detect_cgnat(None, Some(wan), None, Duration::from_millis(500));
         assert_eq!(report.verdict, "not detected");
+    }
+
+    #[test]
+    fn private_gateway_alone_is_no_evidence_not_a_pass() {
+        let gw = "10.220.251.1".parse::<IpAddr>().unwrap();
+        let report = detect_cgnat(Some(gw), None, None, Duration::from_millis(500));
+        assert_eq!(report.verdict, "NoEvidence");
+        assert!(report.reasons.iter().any(|r| r.contains("cannot show NAT depth")), "{:?}", report.reasons);
+    }
+
+    #[test]
+    fn failed_stun_with_private_gateway_is_no_evidence() {
+        let gw = "192.168.1.1".parse::<IpAddr>().unwrap();
+        let dead = "127.0.0.1:9".parse::<SocketAddr>().unwrap();
+        let report = detect_cgnat(Some(gw), None, Some(dead), Duration::from_millis(200));
+        assert_eq!(report.verdict, "NoEvidence", "{:?}", report.reasons);
     }
 
     #[test]
