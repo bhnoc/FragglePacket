@@ -3,22 +3,22 @@
 Three separate things ship in this binary, and conflating them is how a reader
 concludes a capability exists when it does not:
 
-1. **123 subcommands** — the real capability surface. 59 of them close a
+1. **127 subcommands** — the real capability surface. 59 of them close a
    specific numbered gap from the field investigation and carry that gap's
    acceptance criteria in their `--help` and module doc comment.
 2. **19 `NetworkTest` trait impls** — the older in-process framework driven by
    `fraggle-packet test`, the TUI Test Panel, and the desktop Tests panel.
-   Both UIs additionally expose **all 123 subcommands** through a registry-driven
+   Both UIs additionally expose **all 127 subcommands** through a registry-driven
    command browser (TUI `[C]`, desktop **Commands** tab), grouped by the same
    buckets used above. Availability is declared per command, so one whose live
    sampling needs macOS shows as ingest-only and one that cannot run on this host
    is disabled with the reason rather than failing when clicked. Commands that
    need arguments are prompted for them (TUI `[i]`, desktop form fields) and
    validated before the run, so an empty field or a missing file is refused up
-   front instead of becoming a CLI error to decode. **117 of 123** emit `--json`;
+   front instead of becoming a CLI error to decode. **121 of 127** emit `--json`;
    the other six (`tui`, `serve`, `dsl-demo`, `fuzz`, `replay`, `probe`) are
    interactive, long-running, or produce a file rather than a result document.
-3. **1765 harness checks** (`harness/acid.sh`) — the ratchet that proves the
+3. **1808 harness checks** (`harness/acid.sh`) — the ratchet that proves the
    above behave as documented. Only grows, never shrinks.
 
 Full flag-level reference for every subcommand is in [CLI.md](CLI.md). This page
