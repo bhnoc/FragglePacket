@@ -272,6 +272,10 @@ description is the authoritative reference.
 | `venue-run` | Run a venue profile scenario with explicit authorization gating and manifest recording |
 | `impair-harness` | Synthetic network impairment test fixture and detector self-validation |
 | `cable-tdr` | Time Domain Reflectometry (TDR) Ethernet cable diagnostics and pair fault detection via ethtool |
+| `infra-signatures` | Classify EOS and Palo Alto syslog lines against the log-signatures table and detect mass events |
+| `infra-ztp` | Port of the poll_compact ZTP state machine as a pure function over device facts and logs |
+| `infra-correlate` | Correlate switch and firewall evidence against a test window without unverified causal claims |
+| `infra-collect` | Authorized bounded live infrastructure collection via read-only adapter with redaction |
 
 Shared top-level flags apply to the legacy MTU commands: `--target`, `--min`, `--max`, `--timeout-ms`, `--retries`. Full flag table in [docs/CLI.md](docs/CLI.md).
 

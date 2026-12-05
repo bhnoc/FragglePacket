@@ -1,0 +1,76 @@
+{
+  "devices": [
+    {
+      "device_id": "sw-prod-01",
+      "stub_config_seen": false,
+      "config_empty": false,
+      "stream_active": true,
+      "last_exec_script_ns": null,
+      "last_loop_ns": null,
+      "cloudvision_requested_time": null,
+      "fails_10m": 0
+    },
+    {
+      "device_id": "sw-prod-02",
+      "stub_config_seen": false,
+      "config_empty": false,
+      "stream_active": false,
+      "last_exec_script_ns": null,
+      "last_loop_ns": null,
+      "cloudvision_requested_time": null,
+      "fails_10m": 0
+    },
+    {
+      "device_id": "sw-ztp-wait",
+      "stub_config_seen": true,
+      "config_empty": false,
+      "stream_active": true,
+      "last_exec_script_ns": 1764760000000000000,
+      "last_exec_script_time": "2026-12-03T10:10:00Z",
+      "last_loop_ns": null,
+      "cloudvision_requested_time": "2026-12-03T10:15:00Z",
+      "fails_10m": 0
+    },
+    {
+      "device_id": "sw-ztp-boot",
+      "stub_config_seen": true,
+      "config_empty": false,
+      "stream_active": true,
+      "last_exec_script_ns": 1764760000000000000,
+      "last_exec_script_time": "2026-12-03T10:10:00Z",
+      "last_loop_ns": null,
+      "cloudvision_requested_time": null,
+      "fails_10m": 0
+    },
+    {
+      "device_id": "sw-ztp-stuck",
+      "stub_config_seen": true,
+      "config_empty": false,
+      "stream_active": true,
+      "last_exec_script_ns": null,
+      "last_loop_ns": 1764760100000000000,
+      "cloudvision_requested_time": null,
+      "fails_10m": 4
+    },
+    {
+      "device_id": "sw-ztp-empty",
+      "stub_config_seen": false,
+      "config_empty": true,
+      "stream_active": true,
+      "last_exec_script_ns": null,
+      "last_loop_ns": null,
+      "cloudvision_requested_time": null,
+      "fails_10m": 0
+    },
+    {
+      "device_id": "sw-ztp-missing",
+      "stub_config_seen": null,
+      "config_empty": false,
+      "stream_active": true,
+      "last_exec_script_ns": null,
+      "last_loop_ns": null,
+      "cloudvision_requested_time": null,
+      "fails_10m": 0
+    }
+  ]
+}

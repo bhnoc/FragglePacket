@@ -395,6 +395,10 @@ pub const COMMANDS: &[Cmd] = &[
     Cmd { name: "venue-run", bucket: Bucket::Tools, required_inputs: &["PROFILE"], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Run a venue profile scenario with explicit authorization gating and manifest recording" },
     Cmd { name: "impair-harness", bucket: Bucket::Tools, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Synthetic network impairment test fixture and detector self-validation" },
     Cmd { name: "cable-tdr", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::LinuxForLiveSampling, needs_privilege: true, gaps: None, summary: "Time Domain Reflectometry (TDR) Ethernet cable diagnostics and pair fault detection via ethtool" },
+    Cmd { name: "infra-signatures", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Classify EOS and Palo Alto syslog lines against the log-signatures table and detect mass events" },
+    Cmd { name: "infra-ztp", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Port of the poll_compact ZTP state machine as a pure function over device facts and logs" },
+    Cmd { name: "infra-correlate", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Correlate switch and firewall evidence against a test window without unverified causal claims" },
+    Cmd { name: "infra-collect", bucket: Bucket::Infrastructure, required_inputs: &[], emits_json: true, platform: Platform::AnyPlatform, needs_privilege: false, gaps: None, summary: "Authorized bounded live infrastructure collection via read-only adapter with redaction" },
 ];
 
 /// Commands in one bucket, in declaration order.

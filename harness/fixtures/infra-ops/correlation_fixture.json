@@ -1,0 +1,37 @@
+{
+  "start": "2026-12-03T10:10:00Z",
+  "end": "2026-12-03T10:20:00Z",
+  "switch_logs": [
+    "2026-12-03T10:13:00Z sw-spine-01 %CONFIG_SESSION_COMMIT_TIMER_TIMEDOUT: commit-timer rollback end",
+    "2026-12-03T10:14:00Z sw-spine-01 %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet1, changed state to down",
+    "2026-12-03T10:05:00Z sw-spine-01 %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet2, changed state to down",
+    "10:15:00 sw-spine-01 %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet3, changed state to down",
+    "INVALID_MALFORMED_LINE"
+  ],
+  "firewall_rows": [
+    {
+      "time": "2026-12-03T10:14:05Z",
+      "host": "palo-fw-01",
+      "event": "ha2-link-change",
+      "desc": "link-change Port HA2"
+    },
+    {
+      "time": "2026-12-03T10:16:00Z",
+      "host": "palo-fw-01",
+      "event": "state-change",
+      "desc": "Moved from state Active to state Suspended"
+    },
+    {
+      "time": "2026-12-03T10:08:00Z",
+      "host": "palo-fw-01",
+      "event": "connect-change",
+      "desc": "HA1 link is down"
+    },
+    {
+      "time": "10:15:00",
+      "host": "palo-fw-01",
+      "event": "connect-change",
+      "desc": "unknown timezone"
+    }
+  ]
+}

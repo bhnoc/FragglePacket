@@ -1,0 +1,49 @@
+{
+  "inventory": [
+    {
+      "device_id": "sw-access-01",
+      "hostname": "sw-access-01",
+      "system_mac": "02:00:00:00:00:01",
+      "model": "DCS-7050SX3-48YC8",
+      "eos_version": "4.28.2F",
+      "streaming": "STREAMING_STATUS_ACTIVE"
+    }
+  ],
+  "logs": [
+    {
+      "device_id": "sw-access-01",
+      "rows": [
+        {
+          "ts_ns": 1764760000000000000,
+          "line": "Dec  3 10:14:22 sw-access-01 %LINEPROTO-5-UPDOWN: Line protocol on Interface Ethernet1, changed state to down"
+        },
+        {
+          "ts_ns": 1764760001000000000,
+          "line": "Dec  3 10:14:23 sw-access-01 config session auth: password = supersecretpass, Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.t-ae75w, CVAAS_KEY=cv_prod_key_12345, hash=$6$rounds=5000$saltsalt$hashedvalue123"
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "device_id": "sw-access-01",
+      "interface": "Ethernet1",
+      "state": {
+        "link": "down",
+        "oper": "down"
+      }
+    }
+  ],
+  "dom": [
+    {
+      "device_id": "sw-access-01",
+      "interface": "Ethernet1",
+      "dom": {
+        "rxPower": -12.4,
+        "txPower": -2.1,
+        "temperature": 34.5,
+        "txBias": 5.2
+      }
+    }
+  ]
+}

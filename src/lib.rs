@@ -8,4 +8,5 @@ pub mod load_guard;
 pub mod redact;
 pub mod ui_bridge;
 pub mod stats;
+pub mod infra_ops;
 

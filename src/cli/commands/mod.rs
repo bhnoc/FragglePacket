@@ -121,4 +121,8 @@ pub mod diagnose_results;
 pub mod venue_run;
 pub mod impair_harness;
 pub mod cable_tdr;
+pub mod infra_signatures;
+pub mod infra_ztp;
+pub mod infra_correlate;
+pub mod infra_collect;
 
