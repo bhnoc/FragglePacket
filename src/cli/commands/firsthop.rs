@@ -61,6 +61,21 @@ pub fn run(args: &FirstHopArgs) {
         );
     }
 
+    if let Err(reason) = fraggle_packet::probe::icmp::icmp_probe_available() {
+        let refusal = serde_json::json!({
+            "status": "refused",
+            "verdict": "NoEvidence",
+            "gateway": gateway.to_string(),
+            "reason": format!("could not probe, so no loss figure is reported: {reason}"),
+        });
+        if args.json {
+            println!("{}", serde_json::to_string_pretty(&refusal).unwrap());
+        } else {
+            println!("{} {}", "✗".red(), refusal["reason"].as_str().unwrap_or(""));
+        }
+        return;
+    }
+
     let icmp_raw = probe_icmp_n(gateway, args.count, args.timeout_ms);
     let fallback = if icmp_raw.1 == 0 {
         // ICMP got nothing back at all: before calling this "loss", try a
